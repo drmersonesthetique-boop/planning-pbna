@@ -116,6 +116,7 @@ header{padding-top:8px}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
 .mbox{background:#fff;color:var(--txt);border-radius:16px;padding:18px;max-width:340px;font-size:15px;line-height:1.45}.mbox p{margin:8px 0 14px}
 .mbox button{width:100%;border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;font-size:16px;padding:10px}
+.sfr input{width:100%;font-size:15px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;margin-top:4px;font-family:inherit}
 #lock{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 #lock h2{font-size:20px;margin:0 0 6px}#lock p{opacity:.85;margin:0 0 18px;font-size:14px}
 #lock input{font-size:28px;letter-spacing:2px;text-align:center;width:260px;font-size:22px;padding:12px;border-radius:14px;border:0}
@@ -286,7 +287,7 @@ function meView(w){
  h+=`<div class="card big"><h2>${isT?"Aujourd'hui · ":""}${DNL[S.d]} ${x.day} ${MN[x.month]}</h2>`;
  if(a&&b&&a[0]===b[0])h+=`<div class="bb ${a[1]}"><small>Journée</small>${a[0]}</div>`;
  else h+=`<div class="bb ${a?a[1]:"t-none"}"><small>Matin</small>${a?a[0]:"Rien de prévu"}</div><div class="bb ${b?b[1]:"t-none"}"><small>Après-midi</small>${b?b[0]:"Rien de prévu"}</div>`;
- const workK=[a,b].filter(Boolean).map(k=>k[0]).filter(k=>!["OFF","Férié","Consultation","cs"].includes(k));const ck=capPost(S.me,w,S.d);if(ck)h+=capForm(ck,w,S.d);else if(workK.length){const kk=[a,b].filter(Boolean).map(z=>z[0]).find(z=>["Vasculaire","Bloc","Soins"].includes(z));if(kk)h+=iadeLine(kk,w,S.d);}
+ const workK=[a,b].filter(Boolean).map(k=>k[0]).filter(k=>!["OFF","Férié","Consultation","cs"].includes(k));const ck=capPost(S.me,w,S.d);if(ck)h+=capForm(ck,w,S.d);else if(workK.length){h+=salleForm(x);const kk=[a,b].filter(Boolean).map(z=>z[0]).find(z=>["Vasculaire","Bloc","Soins"].includes(z));if(kk)h+=iadeLine(kk,w,S.d);}
  const s=soinsOf(w);if(s.some(q=>q.name===S.me))h+=`<div class="note"><span class="tag t-soi">Soins</span> Vous êtes aux soins cette semaine</div>`;
  const rp=p?repInfo(p):null;if(rp&&(rp.all||rp.days.includes(x.day)))h+=`<div class="note"><span class="tag t-cs">Remplacé</span> par ${rp.name} ce jour</div>`;
  else if(p&&p.note&&!/^soins$/i.test(String(p.note).trim()))h+=`<div class="note">Remarque : ${p.note}</div>`;
@@ -311,10 +312,11 @@ function salleOf(name,x){return SALLES[dkey(x)+"|"+name]||null;}
 function salleTxt(s){if(!s)return"";if(s.am&&s.pm&&s.am===s.pm)return s.am;return [s.am?"M : "+s.am:"",s.pm?"AM : "+s.pm:""].filter(Boolean).join(" · ");}
 function saveSalleRemote(date,name,am,pm,cb){cb(true,true);}
 function salleForm(x){const s=salleOf(S.me,x)||{am:"",pm:""};
- const opt=v=>`<option value="">—</option>${SLIST.map(o=>`<option ${o===v?"selected":""}>${o}</option>`).join("")}`;
- return `<div class="sf"><div class="sfh">Ma salle ce jour <small>visible par les IADE</small></div><div class="sfr"><label>Matin<select id="sAm">${opt(s.am)}</select></label><label>Après-midi<select id="sPm">${opt(s.pm)}</select></label></div><button id="sSave">Enregistrer</button></div>`;}
+ const sugg=[...new Set(SLIST.concat(Object.values(SALLES).flatMap(v=>[v.am,v.pm])).filter(Boolean))];
+ const esc=v=>String(v||"").replace(/"/g,"&quot;");
+ return `<div class="sf"><div class="sfh">Ma salle ce jour <small>visible par les IADE</small></div><div class="sfr"><label>Matin<input id="sAm" list="sList" value="${esc(s.am)}" placeholder="Ex. salle 4 · Dr Martin" maxlength="60"></label><label>Après-midi<input id="sPm" list="sList" value="${esc(s.pm)}" placeholder="idem" maxlength="60"></label></div><datalist id="sList">${sugg.map(o=>`<option value="${esc(o)}">`).join("")}</datalist><button id="sSave">Enregistrer</button></div>`;}
 function bindSalle(){const b=document.getElementById("sSave");if(!b)return;b.onclick=()=>{const w=WEEKS[S.w],x=w.days[S.d];
- const am=document.getElementById("sAm").value,pm=document.getElementById("sPm").value;b.disabled=true;b.textContent="Enregistrement…";
+ const am=document.getElementById("sAm").value.trim(),pm=(document.getElementById("sPm").value.trim()||am);b.disabled=true;b.textContent="Enregistrement…";
  saveSalleRemote(dkey(x),S.me,am,pm,(ok,demo)=>{b.disabled=false;if(ok){SALLES[dkey(x)+"|"+S.me]={am,pm};alertBox(demo?"Salle enregistrée (aperçu : non envoyée)":"Salle enregistrée");render();}else{b.textContent="Enregistrer";alertBox("Échec, réessayez");}});};}
 function sallesCard(w,d,title){const x=w.days[d];const L=Object.values(w.people).map(p=>[p,salleOf(p.name,x)]).filter(([p,s])=>s&&(s.am||s.pm));
  if(!L.length)return `<div class="card"><h2>${title}</h2><div class="note" style="margin:0">Aucune salle indiquée par les anesthésistes pour ce jour.</div></div>`;
