@@ -106,6 +106,10 @@ header{padding-top:8px}
 .msg small{display:block;font-size:10.5px;color:var(--mut);margin-top:2px}
 .cin{display:flex;gap:6px;margin-top:8px}.cin input{flex:1;font-size:15px;padding:9px 10px;border:1px solid var(--line);border-radius:10px}.cin button{border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;padding:0 12px}
 .il{font-size:13.5px;margin:8px 0 0;line-height:1.5}.sfh small{font-weight:500;color:var(--mut)}
+.t-dem{background:#fff0e0;color:#9a4a00;white-space:normal;text-align:right;max-width:60%}
+.df{display:flex;gap:8px}.df label,.dl{flex:1;display:block;font-size:12px;color:var(--mut);margin-top:6px}
+.df input,.df select,.dl input,.dl select{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:3px;font-family:inherit}
+#dSend{margin-top:10px;width:100%;border:0;border-radius:12px;background:#d9771e;color:#fff;font-size:16px;font-weight:700;padding:11px}
 #lock{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 #lock h2{font-size:20px;margin:0 0 6px}#lock p{opacity:.85;margin:0 0 18px;font-size:14px}
 #lock input{font-size:28px;letter-spacing:2px;text-align:center;width:260px;font-size:22px;padding:12px;border-radius:14px;border:0}
@@ -151,7 +155,7 @@ let WEEKS=[],ANNUEL=[],REU=[];
 const SHORT={"Maternité":"Garde","Astreinte":"Ast.","Pédiatrie":"Péd.","Capnova 3":"C3","Capnova 4":"C4","Vasculaire":"Vasc.","Soins":"Soins","Consultation":"Cs","cs":"cs","TCS":"TCS","OFF":"OFF","Férié":"Férié","Bloc":"Bloc"};
 function loadData(input){
  const byMonth=input&&input.months?input.months:input;
- ANNUEL=(input&&input.annuel)||[];parseIade((input&&input.iade)||[]);parseSalles(input&&input.salles,input&&input.listeSalles);CAPS={"Capnova 3":(input&&input.sallesC3)||[],"Capnova 4":(input&&input.sallesC4)||[]};MSG=(input&&input.messages)||[];REU=parseReu((input&&input.reunions)||[]);
+ ANNUEL=(input&&input.annuel)||[];parseIade((input&&input.iade)||[]);parseSalles(input&&input.salles,input&&input.listeSalles);CAPS={"Capnova 3":(input&&input.sallesC3)||[],"Capnova 4":(input&&input.sallesC4)||[]};MSG=(input&&input.messages)||[];parseDem(input&&input.demandes);REU=parseReu((input&&input.reunions)||[]);
  const map={};
  MONTHS.forEach((m,mi)=>{const rows=byMonth[m];if(!rows)return;
   for(let i=0;i<rows.length;i++){const r=rows[i]||[];
@@ -207,13 +211,14 @@ function render(){
  days.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
  main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
- bindMe();bindSalle();bindCap();bindIadeSalle();}
+ bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();}
 function bindMe(){const sel=document.getElementById("who");if(sel)sel.onchange=()=>{S.me=sel.value;try{localStorage.setItem("planMe",S.me)}catch(e){};render();};
  const cb=document.getElementById("def");if(cb)cb.onchange=()=>{S.def=cb.checked;try{localStorage.setItem("planDef",S.def?"1":"0")}catch(e){};};}
 function dispI(n){return String(n).replace(/\s+([a-zà-ÿ])\.?$/i,(m,c)=>" "+c.toUpperCase()+".");}
 function disp(n){return NAMES[n]||dispI(n);}
 function isRemplRow(n){return /^rempla/i.test(n);}
-function repInfo(p){const note=String(p.note||"").trim();if(!note)return null;
+function repInfo(p){let note=String(p.note||"").trim();if(!note)return null;
+ if(note.includes("·"))note=note.split("·").map(s=>s.trim()).filter(s=>s&&!/^(soins|absent)|pas |bloc|\+\+/i.test(s)).join(" ");if(!note)return null;
  if(!isRemplRow(p.name)&&/^(soins|absent)|pas |bloc|\+\+/i.test(note))return null;
  let name=note.replace(/\(.*?\)/g," ").replace(/\b(semaine|et|le|les|du|au|sauf)\b/gi," ").replace(/[0-9]+/g," ").replace(/[·,;:+\-]/g," ").replace(/\s+/g," ").trim();
  if(!name)return null;name=name.charAt(0).toUpperCase()+name.slice(1);
@@ -237,6 +242,7 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  h+= perm.length?perm.map(([p,t,c,s])=>`<div class="row"><div class="who">${who(p,d,w)}${s?`<small>${s}</small>`:""}</div><span class="tag ${c}">${t}</span></div>`).join(""):'<div class="note">Aucune garde ni astreinte saisie</div>';
  h+=`</div>`;
  h+=reuCard(dayReu(x,""),"Réunions du jour");
+ h+=demCard(x,"Demandes du jour (obligations, remplacements)");
  const posts=[["Pédiatrie","t-ped"],["Capnova 3","t-c3"],["Capnova 4","t-c4"],["Vasculaire","t-vas"],["Soins","t-soi"]];
  let ph="";posts.forEach(([k,c])=>{const ps=P.filter(p=>has(p,k));if(ps.length)ph+=`<div class="row"><span class="tag ${c}">${k}</span><div class="who" style="text-align:right">${ps.map(p=>who(p,d,w)+(salleOf(p.name,x)&&salleTxt(salleOf(p.name,x))?` <b class="sal">${salleTxt(salleOf(p.name,x))}</b>`:"")).join("<br>")}</div></div>`;});
  if(ph)h+=`<div class="card"><h2>Postes</h2>${ph}</div>`;
@@ -274,7 +280,7 @@ function meView(w){
  h+=`<div class="card big"><h2>${isT?"Aujourd'hui · ":""}${DNL[S.d]} ${x.day} ${MN[x.month]}</h2>`;
  if(a&&b&&a[0]===b[0])h+=`<div class="bb ${a[1]}"><small>Journée</small>${a[0]}</div>`;
  else h+=`<div class="bb ${a?a[1]:"t-none"}"><small>Matin</small>${a?a[0]:"Rien de prévu"}</div><div class="bb ${b?b[1]:"t-none"}"><small>Après-midi</small>${b?b[0]:"Rien de prévu"}</div>`;
- const workK=[a,b].filter(Boolean).map(k=>k[0]).filter(k=>!["OFF","Férié","Consultation","cs"].includes(k));const ck=capPost(S.me,w,S.d);if(ck)h+=capForm(ck,w,S.d);else if(workK.length){h+=salleForm(x);const kk=[a,b].filter(Boolean).map(z=>z[0]).find(z=>["Vasculaire","Bloc","Soins"].includes(z));if(kk)h+=iadeLine(kk,w,S.d);}
+ const workK=[a,b].filter(Boolean).map(k=>k[0]).filter(k=>!["OFF","Férié","Consultation","cs"].includes(k));const ck=capPost(S.me,w,S.d);if(ck)h+=capForm(ck,w,S.d);else if(workK.length){const kk=[a,b].filter(Boolean).map(z=>z[0]).find(z=>["Vasculaire","Bloc","Soins"].includes(z));if(kk)h+=iadeLine(kk,w,S.d);}
  const s=soinsOf(w);if(s.some(q=>q.name===S.me))h+=`<div class="note"><span class="tag t-soi">Soins</span> Vous êtes aux soins cette semaine</div>`;
  const rp=p?repInfo(p):null;if(rp&&(rp.all||rp.days.includes(x.day)))h+=`<div class="note"><span class="tag t-cs">Remplacé</span> par ${rp.name} ce jour</div>`;
  else if(p&&p.note&&!/^soins$/i.test(String(p.note).trim()))h+=`<div class="note">Remarque : ${p.note}</div>`;
@@ -286,6 +292,7 @@ function meView(w){
  h+=`<div class="card"><h2>Ce jour-là</h2>${g.map(([q,tt,c])=>`<div class="row"><div class="who">${who(q,S.d,w)}</div><span class="tag ${c}">${tt}</span></div>`).join("")||'<div class="note">Aucune garde ni astreinte saisie</div>'}${s.length?`<div class="row"><div class="who">${s.map(q=>disp(q.name)).join(", ")}</div><span class="tag t-soi">Soins (semaine)</span></div>`:""}</div>`;
  const wr=weekReu(w,S.me).filter(r=>!sameDay(r.dt,dOf(x)));
  h+=reuCard(wr,"Mes autres réunions de la semaine");
+ h+=demForm(x);
  h+=settingsCard();
  return h;}
 // --- salles ---
@@ -349,6 +356,28 @@ function iadeSalleForm(k,w,d){const x=w.days[d],key=dkey(x),rooms=CAPS[k]||[];
 function bindIadeSalle(){const bs=document.querySelectorAll("[data-ir]");if(!bs.length)return;const w=WEEKS[S.w],x=w.days[S.d],key=dkey(x);
  bs.forEach(b=>b.onclick=()=>{const cur=(salleOf(S.me,x)||{}).am;const r=b.dataset.ir===cur?"":b.dataset.ir;
   saveSalleRemote(key,S.me,r,r,(ok,demo)=>{if(ok){SALLES[key+"|"+S.me]={am:r,pm:r};alertBox(r?(demo?"Salle enregistrée (aperçu)":"Salle enregistrée"):"Salle retirée");render();}else alertBox("Échec, réessayez");});});}
+// --- demandes (obligations de salle / chirurgien, remplacements, indisponibilités) ---
+let DEM=[];
+const DTYPES=["Obligation chirurgien / salle","Remplacement","Indisponible","Autre"];
+function parseDem(rows){DEM=(rows||[]).filter(r=>r&&r[0]&&r[1]).map(r=>({date:String(r[0]).trim(),nom:r[1],demi:r[2]||"Journée",type:r[3]||"",det:r[4]||"",le:r[5]||""}));}
+function demOf(x){const k=dkey(x);return DEM.filter(d=>d.date===k);}
+function demCard(x,title,w,d){const L=demOf(x);if(!L.length)return"";
+ return `<div class="card"><h2>${title}</h2>${L.map(q=>`<div class="row"><div class="who">${disp(q.nom)}<small>${q.type}${q.demi&&q.demi!=="Journée"?" · "+q.demi.toLowerCase():""}</small></div><span class="tag t-dem">${q.det||"—"}</span></div>`).join("")}</div>`;}
+function sendDemRemote(o,cb){DEM.push({date:o.date,nom:o.nom,demi:o.demi,type:o.type,det:o.detail,le:"à l'instant"});cb(true,true);}
+function demForm(x){const iso=`2027-${pad(x.month+1)}-${pad(x.day)}`;
+ const prev=[...new Set(DEM.map(d=>d.det).filter(Boolean))];
+ const mine=DEM.filter(d=>d.nom===S.me).slice(-8).reverse();
+ return `<div class="card"><h2>Mes demandes</h2><div class="note" style="margin:0 0 8px">Obligation de présence avec un chirurgien ou dans une salle, remplacement, indisponibilité : c'est ajouté au planning Google Sheets.</div>
+ <div class="df"><label>Date<input type="date" id="dDate" value="${iso}" min="2027-01-01" max="2027-12-31"></label><label>Quand<select id="dDemi"><option>Journée</option><option>Matin</option><option>Après-midi</option></select></label></div>
+ <label class="dl">Type<select id="dType">${DTYPES.map(t=>`<option>${t}</option>`).join("")}</select></label>
+ <label class="dl">Détail<input id="dDet" list="dList" placeholder="Ex. Dr Dupont salle 4 · nom du remplaçant" maxlength="200"></label><datalist id="dList">${prev.map(p=>`<option value="${String(p).replace(/"/g,"&quot;")}">`).join("")}</datalist>
+ <button id="dSend">Envoyer la demande</button>
+ ${mine.length?`<div class="note" style="margin-top:10px">Mes dernières demandes :</div>${mine.map(q=>`<div class="row"><div class="who" style="font-size:13.5px">${q.date}<small>${q.type}${q.demi!=="Journée"?" · "+q.demi.toLowerCase():""}</small></div><span class="tag t-dem">${q.det||"—"}</span></div>`).join("")}`:""}</div>`;}
+function bindDem(){const b=document.getElementById("dSend");if(!b)return;b.onclick=()=>{const iso=document.getElementById("dDate").value;if(!iso){alertBox("Choisissez une date");return;}
+ const [y,mo,da]=iso.split("-");const o={date:`${da}/${mo}/${y}`,nom:S.me,demi:document.getElementById("dDemi").value,type:document.getElementById("dType").value,detail:document.getElementById("dDet").value.trim()};
+ if(o.type==="Remplacement"&&!o.detail){alertBox("Indiquez le nom du remplaçant");return;}
+ b.disabled=true;b.textContent="Envoi…";
+ sendDemRemote(o,(ok,demo)=>{b.disabled=false;b.textContent="Envoyer la demande";if(ok){alertBox(demo?"Demande enregistrée (aperçu : non envoyée)":"Demande enregistrée dans le planning");render();}else alertBox("Échec, réessayez");});};}
 // --- IADE ---
 let IW={},IADE_NAMES=[];
 const IPOST={"CAPNOVA 3":["Capnova 3","t-c3","C3"],"CAPNOVA 4":["Capnova 4","t-c4","C4"],"BLOC CENTRAL":["Bloc central","t-bloc","Central"],"CARDIO / VASCULAIRE":["Cardio / vasculaire","t-vas","Vasc."]};
@@ -408,6 +437,7 @@ function iadeMeView(w){const iw=IW[w.num];const t=new Date();const me=S.me;
    if(k){const mars=Object.values(w.people).filter(p=>[p.cells[2*S.d],p.cells[2*S.d+1]].some(v=>(kind(v)||[])[0]===k));if(mars.length)h+=`<div class="note">Anesthésiste(s) : ${mars.map(p=>who(p,S.d,w)+(salleOf(p.name,x)?" ("+salleTxt(salleOf(p.name,x))+")":"")).join(", ")}</div>`;}}}
  h+=`</div>`;
  if(S.d<=4)h+=sallesCard(w,S.d,"Anesthésistes · salles du jour");
+ h+=demCard(x,"Obligations des anesthésistes ce jour");
  const g=gardes(w,S.d);const s=soinsOf(w);
  h+=`<div class="card"><h2>Ce jour-là</h2>${g.map(([q,tt,c])=>`<div class="row"><div class="who">${who(q,S.d,w)}</div><span class="tag ${c}">${tt}</span></div>`).join("")||'<div class="note">Aucune garde ni astreinte saisie</div>'}${s.length?`<div class="row"><div class="who">${s.map(q=>disp(q.name)).join(", ")}</div><span class="tag t-soi">Soins (semaine)</span></div>`:""}</div>`;
  h+=reuCard(dayReu(x,me),"Mes réunions ce jour");
@@ -478,6 +508,7 @@ sendMsgRemote=function(date,poste,auteur,texte,cb){api({action:"message",pin:win
 refreshRemote=function(cb){api({action:"refresh",pin:window.PIN}).then(r=>{if(r)reloadKeep(JSON.parse(r));cb&&cb();}).catch(()=>cb&&cb());};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&window.PIN)refreshRemote();});
 saveSalleRemote=function(date,nom,am,pm,cb){api({action:"salle",pin:window.PIN,date,nom,am,pm}).then(r=>cb(!!r,false)).catch(()=>cb(false));};
+sendDemRemote=function(o,cb){api(Object.assign({action:"demande",pin:window.PIN},o)).then(r=>{if(r&&r.ok){DEM=(parseDem(r.demandes),DEM);cb(true,false);}else cb(false);}).catch(()=>cb(false));};
 
 </script>
 </body>
