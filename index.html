@@ -117,6 +117,9 @@ header{padding-top:8px}
 .mbox{background:#fff;color:var(--txt);border-radius:16px;padding:18px;max-width:340px;font-size:15px;line-height:1.45}.mbox p{margin:8px 0 14px}
 .mbox button{width:100%;border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;font-size:16px;padding:10px}
 .sfr input{width:100%;font-size:15px;padding:9px 8px;border:1px solid var(--line);border-radius:10px;margin-top:4px;font-family:inherit}
+.t-wait{background:#ffe2c2;color:#9a4a00}.t-ok{background:#d6f0d8;color:#1e6b34}.t-ko{background:#eee;color:#777;text-decoration:line-through}
+.val{border:2px solid #f0a35e}.vrow{border-top:1px solid var(--line);padding:8px 0}.vrow .who{font-weight:600;font-size:14.5px}.vrow .who small{display:block;font-weight:400;color:var(--mut);font-size:12.5px}
+.vb{display:flex;gap:8px;margin-top:6px}.vb button{flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;font-family:inherit}.vok{background:#2e7d32;color:#fff}.vko{background:#eceff1;color:#455a64}
 #lock{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 #lock h2{font-size:20px;margin:0 0 6px}#lock p{opacity:.85;margin:0 0 18px;font-size:14px}
 #lock input{font-size:28px;letter-spacing:2px;text-align:center;width:260px;font-size:22px;padding:12px;border-radius:14px;border:0}
@@ -218,7 +221,7 @@ function render(){
  days.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
  main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
- bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();bindInst();}
+ bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();bindInst();bindVal();}
 function bindMe(){const sel=document.getElementById("who");if(sel)sel.onchange=()=>{S.me=sel.value;try{localStorage.setItem("planMe",S.me)}catch(e){};render();};
  const cb=document.getElementById("def");if(cb)cb.onchange=()=>{S.def=cb.checked;try{localStorage.setItem("planDef",S.def?"1":"0")}catch(e){};};}
 function dispI(n){return String(n).replace(/\s+([a-zà-ÿ])\.?$/i,(m,c)=>" "+c.toUpperCase()+".");}
@@ -299,7 +302,7 @@ function meView(w){
  h+=`<div class="card"><h2>Ce jour-là</h2>${g.map(([q,tt,c])=>`<div class="row"><div class="who">${who(q,S.d,w)}</div><span class="tag ${c}">${tt}</span></div>`).join("")||'<div class="note">Aucune garde ni astreinte saisie</div>'}${s.length?`<div class="row"><div class="who">${s.map(q=>disp(q.name)).join(", ")}</div><span class="tag t-soi">Soins (semaine)</span></div>`:""}</div>`;
  const wr=weekReu(w,S.me).filter(r=>!sameDay(r.dt,dOf(x)));
  h+=reuCard(wr,"Mes autres réunions de la semaine");
- h+=demForm(x);
+ h+=valCard()+demForm(x);
  h+=settingsCard();
  return h;}
 // --- salles ---
@@ -367,11 +370,17 @@ function bindIadeSalle(){const bs=document.querySelectorAll("[data-ir]");if(!bs.
 // --- demandes (obligations de salle / chirurgien, remplacements, indisponibilités) ---
 let DEM=[];
 const DTYPES=["Obligation chirurgien / salle","Remplacement","Indisponible","Autre"];
-function parseDem(rows){DEM=(rows||[]).filter(r=>r&&r[0]&&r[1]).map(r=>({date:String(r[0]).trim(),nom:r[1],demi:r[2]||"Journée",type:r[3]||"",det:r[4]||"",le:r[5]||""}));}
+const VALIDEURS=["S Bonifazi","LM Autet","L Merson"];
+function parseDem(rows){DEM=(rows||[]).filter(r=>r&&r[0]&&r[1]).map(r=>({date:String(r[0]).trim(),nom:r[1],demi:r[2]||"Journée",type:r[3]||"",det:r[4]||"",le:r[5]||"",st:r[7]||"À traiter",row:r[10]||0}));}
+function stTag(q){const c=q.st==="Validé"?"t-ok":q.st==="Refusé"?"t-ko":"t-wait";return `<span class="tag ${c}">${q.st}</span>`;}
 function demOf(x){const k=dkey(x);return DEM.filter(d=>d.date===k);}
 function demCard(x,title,w,d){const L=demOf(x);if(!L.length)return"";
- return `<div class="card"><h2>${title}</h2>${L.map(q=>`<div class="row"><div class="who">${disp(q.nom)}<small>${q.type}${q.demi&&q.demi!=="Journée"?" · "+q.demi.toLowerCase():""}</small></div><span class="tag t-dem">${q.det||"—"}</span></div>`).join("")}</div>`;}
-function sendDemRemote(o,cb){DEM.push({date:o.date,nom:o.nom,demi:o.demi,type:o.type,det:o.detail,le:"à l'instant"});cb(true,true);}
+ return `<div class="card"><h2>${title}</h2>${L.map(q=>`<div class="row"><div class="who">${disp(q.nom)}<small>${q.type}${q.demi&&q.demi!=="Journée"?" · "+q.demi.toLowerCase():""} · ${q.det||"—"}</small></div>${stTag(q)}</div>`).join("")}</div>`;}
+function valCard(){if(!VALIDEURS.includes(S.me))return"";const L=DEM.filter(d=>d.st==="À traiter");
+ return `<div class="card val"><h2>Demandes à traiter (${L.length})</h2>${L.length?L.map(q=>`<div class="vrow"><div class="who">${disp(q.nom)} · ${q.date}<small>${q.type}${q.demi!=="Journée"?" · "+q.demi.toLowerCase():""} · ${q.det||"—"}</small></div><div class="vb"><button class="vok" data-row="${q.row}" data-st="Validé">Valider</button><button class="vko" data-row="${q.row}" data-st="Refusé">Refuser</button></div></div>`).join(""):'<div class="note" style="margin:0">Rien à traiter.</div>'}<div class="note">Valider : la case orange redevient normale, la note passe à « ✔ Validé ». Refuser : un remplacement est retiré de la colonne C.</div></div>`;}
+function traiterRemote(row,st,cb){const q=DEM.find(d=>String(d.row)===String(row));if(q)q.st=st;cb(true,true);}
+function bindVal(){document.querySelectorAll(".vok,.vko").forEach(b=>b.onclick=()=>{b.disabled=true;traiterRemote(b.dataset.row,b.dataset.st,(ok,demo)=>{if(ok){alertBox((b.dataset.st==="Validé"?"Demande validée":"Demande refusée")+(demo?" (aperçu)":""));render();}else{b.disabled=false;alertBox("Échec, réessayez");}});});}
+function sendDemRemote(o,cb){DEM.push({date:o.date,nom:o.nom,demi:o.demi,type:o.type,det:o.detail,le:"à l'instant",st:"À traiter",row:9000+DEM.length});cb(true,true);}
 function demForm(x){const iso=`2027-${pad(x.month+1)}-${pad(x.day)}`;
  const prev=[...new Set(DEM.map(d=>d.det).filter(Boolean))];
  const mine=DEM.filter(d=>d.nom===S.me).slice(-8).reverse();
@@ -380,7 +389,7 @@ function demForm(x){const iso=`2027-${pad(x.month+1)}-${pad(x.day)}`;
  <label class="dl">Type<select id="dType">${DTYPES.map(t=>`<option>${t}</option>`).join("")}</select></label>
  <label class="dl">Détail<input id="dDet" list="dList" placeholder="Ex. Dr Dupont salle 4 · nom du remplaçant" maxlength="200"></label><datalist id="dList">${prev.map(p=>`<option value="${String(p).replace(/"/g,"&quot;")}">`).join("")}</datalist>
  <button id="dSend">Envoyer la demande</button>
- ${mine.length?`<div class="note" style="margin-top:10px">Mes dernières demandes :</div>${mine.map(q=>`<div class="row"><div class="who" style="font-size:13.5px">${q.date}<small>${q.type}${q.demi!=="Journée"?" · "+q.demi.toLowerCase():""}</small></div><span class="tag t-dem">${q.det||"—"}</span></div>`).join("")}`:""}</div>`;}
+ ${mine.length?`<div class="note" style="margin-top:10px">Mes dernières demandes :</div>${mine.map(q=>`<div class="row"><div class="who" style="font-size:13.5px">${q.date}<small>${q.type}${q.demi!=="Journée"?" · "+q.demi.toLowerCase():""} · ${q.det||"—"}</small></div>${stTag(q)}</div>`).join("")}`:""}</div>`;}
 function bindDem(){const b=document.getElementById("dSend");if(!b)return;b.onclick=()=>{const iso=document.getElementById("dDate").value;if(!iso){alertBox("Choisissez une date");return;}
  const [y,mo,da]=iso.split("-");const o={date:`${da}/${mo}/${y}`,nom:S.me,demi:document.getElementById("dDemi").value,type:document.getElementById("dType").value,detail:document.getElementById("dDet").value.trim()};
  if(o.type==="Remplacement"&&!o.detail){alertBox("Indiquez le nom du remplaçant");return;}
@@ -532,6 +541,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 saveSalleRemote=function(date,nom,am,pm,cb){api({action:"salle",pin:window.PIN,date,nom,am,pm}).then(r=>cb(!!r,false)).catch(()=>cb(false));};
 sendDemRemote=function(o,cb){api(Object.assign({action:"demande",pin:window.PIN},o)).then(r=>{if(r&&r.ok){DEM=(parseDem(r.demandes),DEM);cb(true,false);}else cb(false);}).catch(()=>cb(false));};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+traiterRemote=function(row,st,cb){api({action:"traiter",pin:window.PIN,row,statut:st,qui:disp(S.me)}).then(r=>{if(r&&r.ok){parseDem(r.demandes);cb(true,false);}else cb(false);}).catch(()=>cb(false));};
 
 </script>
 </body>
