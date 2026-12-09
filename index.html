@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -110,6 +111,11 @@ header{padding-top:8px}
 .df{display:flex;gap:8px}.df label,.dl{flex:1;display:block;font-size:12px;color:var(--mut);margin-top:6px}
 .df input,.df select,.dl input,.dl select{width:100%;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;margin-top:3px;font-family:inherit}
 #dSend{margin-top:10px;width:100%;border:0;border-radius:12px;background:#d9771e;color:#fff;font-size:16px;font-weight:700;padding:11px}
+.inst{margin-top:12px;width:100%;border:1px solid var(--g);background:#fff;color:var(--g);border-radius:12px;font-size:15px;font-weight:700;padding:11px;font-family:inherit}
+.inst-lock{margin-top:22px;width:auto;padding:10px 18px;background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.6)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:20px}
+.mbox{background:#fff;color:var(--txt);border-radius:16px;padding:18px;max-width:340px;font-size:15px;line-height:1.45}.mbox p{margin:8px 0 14px}
+.mbox button{width:100%;border:0;border-radius:10px;background:var(--g);color:#fff;font-weight:700;font-size:16px;padding:10px}
 #lock{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 #lock h2{font-size:20px;margin:0 0 6px}#lock p{opacity:.85;margin:0 0 18px;font-size:14px}
 #lock input{font-size:28px;letter-spacing:2px;text-align:center;width:260px;font-size:22px;padding:12px;border-radius:14px;border:0}
@@ -211,7 +217,7 @@ function render(){
  days.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
  main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
- bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();}
+ bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();bindInst();}
 function bindMe(){const sel=document.getElementById("who");if(sel)sel.onchange=()=>{S.me=sel.value;try{localStorage.setItem("planMe",S.me)}catch(e){};render();};
  const cb=document.getElementById("def");if(cb)cb.onchange=()=>{S.def=cb.checked;try{localStorage.setItem("planDef",S.def?"1":"0")}catch(e){};};}
 function dispI(n){return String(n).replace(/\s+([a-zà-ÿ])\.?$/i,(m,c)=>" "+c.toUpperCase()+".");}
@@ -261,7 +267,7 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  if(notes.length)h+=`<div class="card"><h2>Remarques de la semaine</h2>${notes.map(p=>`<div class="row"><div class="who">${disp(p.name)}</div><div class="note" style="margin:0;text-align:right">${p.note}</div></div>`).join("")}</div>`;
  return h;}
 function nameSel(){const o=n=>`<option ${n===S.me?"selected":""} value="${n}">${disp(n)}</option>`;return `<select id="who"><option value="">Choisir mon nom…</option><optgroup label="Anesthésistes">${ASSOC.map(o).join("")}</optgroup>${IADE_NAMES.length?`<optgroup label="IADE">${IADE_NAMES.map(o).join("")}</optgroup>`:""}</select>`;}
-function settingsCard(){return `<div class="card"><h2>Réglages</h2>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label><div class="note">Mémorisé sur ce téléphone.</div></div>`;}
+function settingsCard(){return `<div class="card"><h2>Réglages</h2>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label><div class="note">Mémorisé sur ce téléphone.</div>${instBtn()}</div>`;}
 function meView(w){
  if(isIade(S.me))return iadeMeView(w);
  if(!S.me)return `<div class="card"><h2>Mon planning</h2><div class="note" style="margin:0 0 4px">Qui êtes-vous ?</div>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label></div>`;
@@ -495,6 +501,20 @@ document.getElementById("next").onclick=()=>{if(S.w<WEEKS.length-1){S.w++;S.d=-1
 document.getElementById("vDay").onclick=()=>{S.view="day";render();};
 document.getElementById("vMe").onclick=()=>{S.view="me";render();};
 document.getElementById("vYear").onclick=()=>{S.view="year";render();};
+// --- raccourci écran d'accueil ---
+let deferredPrompt=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;});
+function isStandalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
+function instBtn(){return isStandalone()?"":`<button class="inst">Ajouter un raccourci sur l'écran d'accueil</button>`;}
+function showHelp(msg){const o=document.createElement("div");o.className="modal";o.innerHTML=`<div class="mbox"><b>Créer le raccourci</b><p>${msg}</p><button>OK</button></div>`;o.querySelector("button").onclick=()=>o.remove();document.body.appendChild(o);}
+function doInstall(){
+ if(deferredPrompt){deferredPrompt.prompt();deferredPrompt.userChoice.finally(()=>{deferredPrompt=null;});return;}
+ const ua=navigator.userAgent;
+ if(/iphone|ipad|ipod/i.test(ua))showHelp("Touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut, en bas de Safari), puis <b>« Sur l'écran d'accueil »</b> et <b>Ajouter</b>.");
+ else if(/android/i.test(ua))showHelp("Touchez le menu <b>⋮</b> de Chrome (en haut à droite), puis <b>« Ajouter à l'écran d'accueil »</b> ou <b>« Installer l'application »</b>.");
+ else showHelp("Sur ordinateur : dans Chrome, menu <b>⋮</b> → <b>Caster, enregistrer et partager</b> → <b>Créer un raccourci</b> (ou ajoutez la page à vos favoris).");}
+function bindInst(){document.querySelectorAll(".inst").forEach(b=>b.onclick=doInstall);}
+(function(){const l=document.getElementById("lock");if(l&&!isStandalone()){const d=document.createElement("div");d.innerHTML=instBtn();if(d.firstChild){d.firstChild.classList.add("inst-lock");l.appendChild(d.firstChild);bindInst();}}})();
 const API="https://script.google.com/macros/s/AKfycbyU4Z6jdi3qi8ijb6NKn7rD2w5r9VilIQ6EcLoUKY2hAYJ5kOgCqq0dkW9N5SiWg4Ac/exec";
 function api(body){return fetch(API,{method:"POST",credentials:"omit",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json()).then(j=>j.r);}
 function askData(pin){document.getElementById("err").textContent="Vérification…";
@@ -509,6 +529,7 @@ refreshRemote=function(cb){api({action:"refresh",pin:window.PIN}).then(r=>{if(r)
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&window.PIN)refreshRemote();});
 saveSalleRemote=function(date,nom,am,pm,cb){api({action:"salle",pin:window.PIN,date,nom,am,pm}).then(r=>cb(!!r,false)).catch(()=>cb(false));};
 sendDemRemote=function(o,cb){api(Object.assign({action:"demande",pin:window.PIN},o)).then(r=>{if(r&&r.ok){DEM=(parseDem(r.demandes),DEM);cb(true,false);}else cb(false);}).catch(()=>cb(false));};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 
 </script>
 </body>
