@@ -397,9 +397,9 @@ function bindDem(){const b=document.getElementById("dSend");if(!b)return;b.oncli
  b.disabled=true;b.textContent="Envoi…";
  sendDemRemote(o,(ok,demo)=>{b.disabled=false;b.textContent="Envoyer la demande";if(ok){alertBox(demo?"Demande enregistrée (aperçu : non envoyée)":"Demande enregistrée dans le planning");render();}else alertBox("Échec, réessayez");});};}
 // --- IADE ---
-let IW={},IADE_NAMES=[];
+let IW={},IADE_NAMES=[],IADE_BASE=[];
 const IPOST={"CAPNOVA 3":["Capnova 3","t-c3","C3"],"CAPNOVA 4":["Capnova 4","t-c4","C4"],"BLOC CENTRAL":["Bloc central","t-bloc","Central"],"CARDIO / VASCULAIRE":["Cardio / vasculaire","t-vas","Vasc."]};
-function parseIade(rows){IW={};const names=new Set();let cur=null,post=null;
+function parseIade(rows){IW={};const names=new Set(),starN=new Set();let cur=null,post=null;
  for(let i=0;i<rows.length;i++){const r=(rows[i]||[]).map(v=>String(v==null?"":v));const a=(r[0]||"").trim();
   const m=a.match(/^SEMAINE\s+(\d+)/i);
   if(m){const hd=(rows[i+1]||[]).map(String);cur={num:+m[1],dates:[],posts:[],form:[],repos:[],rempl:[],notes:""};
@@ -414,9 +414,9 @@ function parseIade(rows){IW={};const names=new Set();let cur=null,post=null;
   if(/^notes/i.test(a)){post=null;cur.notes=a.replace(/^notes du mois\s*:\s*/i,"");continue;}
   if(post&&!a){for(let d=0;d<5;d++){const c=(r[d+1]||"").trim();if(!c)continue;const mm=c.split(/\s+[–-]\s+/);const nm=mm[0].trim();const star=/\*$/.test(nm);const n=nm.replace(/\*$/,"");
     const mt=(mm[2]||"").match(/↔\s*(C3|C4|BC|CV)/i);const TOK={C3:"CAPNOVA 3",C4:"CAPNOVA 4",BC:"BLOC CENTRAL",CV:"CARDIO / VASCULAIRE"};
-    post.days[d].push({n,end:(mm[1]||"").trim(),star,to:mt?TOK[mt[1].toUpperCase()]:""});if(!star)names.add(n);}}
+    post.days[d].push({n,end:(mm[1]||"").trim(),star,to:mt?TOK[mt[1].toUpperCase()]:""});if(!star)names.add(n);else starN.add(n);}}
  }
- IADE_NAMES=[...names].filter(Boolean).sort((x,y)=>x.localeCompare(y,"fr"));}
+ IADE_BASE=[...names].filter(Boolean);IADE_NAMES=[...new Set([...names,...starN])].filter(Boolean).sort((x,y)=>x.localeCompare(y,"fr"));}
 function splitN(s){return String(s||"").split(",").map(x=>x.trim().replace(/\*$/,"")).filter(Boolean);}
 function isIade(n){return !!n&&!ASSOC.includes(n)&&IADE_NAMES.includes(n);}
 function hcls(e){const m=String(e).match(/(\d+)h(\d*)/);if(!m)return"";const v=+m[1]*60+(+m[2]||0);return v>=1080?"h18":v>=1035?"h17":"hlow";}
@@ -427,7 +427,7 @@ function iadeSummary(w,d){const iw=IW[w.num];if(!iw||d>4)return"";
  const short={"CAPNOVA 3":"C3","CAPNOVA 4":"C4","BLOC CENTRAL":"Général","CARDIO / VASCULAIRE":"Vasc."};
  let tot=0;const parts=iw.posts.map(p=>{const n=p.days[d].length;tot+=n;return `<div><b>${n}</b>${short[p.key]}</div>`;}).join("");
  const seenWeek=new Set();iw.posts.forEach(p=>p.days.forEach(L=>L.forEach(q=>seenWeek.add(q.n))));iw.form.forEach(L=>(L||[]).forEach(n=>seenWeek.add(n)));
- const vac=IADE_NAMES.filter(n=>!seenWeek.has(n));
+ const vac=IADE_BASE.filter(n=>!seenWeek.has(n));
  const rep=(iw.repos[d]||[]),form=(iw.form[d]||[]);
  return `<div class="card"><h2>IADE du jour</h2><div class="stats"><div><b>${tot}</b>Total</div>${parts}</div>${rep.length?`<div class="note"><b>OFF :</b> ${rep.map(dispI).join(", ")}</div>`:""}${form.length?`<div class="note"><b>Formation :</b> ${form.map(dispI).join(", ")}</div>`:""}${vac.length?`<div class="note"><b>Vacances / absents de la semaine :</b> ${vac.map(dispI).join(", ")}</div>`:""}${(()=>{const M=iw.posts.flatMap(p=>p.days[d].filter(q=>q.to).map(q=>`${dispI(q.n)} (${IPOST[p.key][2]} → ${IPOST[q.to][2]})`));return M.length?`<div class="note mutn"><b>Mutations matin → après-midi :</b> ${M.join(", ")}</div>`:"";})()}${iw.rempl[d]?`<div class="note"><b>Remplaçant à trouver :</b> ${iw.rempl[d]}</div>`:""}</div>`;}
 function iadeTeamCard(w,d){const iw=IW[w.num];if(!iw||d>4)return"";
