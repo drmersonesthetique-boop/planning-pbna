@@ -52,7 +52,7 @@ main{padding:8px 12px calc(24px + env(safe-area-inset-bottom));max-width:720px;m
 .me .head{font-size:11.5px;color:var(--mut);text-align:center;text-transform:uppercase;letter-spacing:.5px}
 select{width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;margin:8px 0 2px}
 .note{font-size:12.5px;color:var(--mut);margin-top:6px}
-.tscroll{overflow-x:auto}.cpt{border-collapse:collapse;width:100%;font-size:12.5px;text-align:center}.cpt th,.cpt td{padding:5px 4px;border-bottom:1px solid #e6ebf2}.cpt tr>th:first-child{text-align:left;white-space:nowrap}.cpt tr:first-child th{font-size:11px;color:var(--mut);font-weight:600}.cpt tr.tot{font-weight:700;background:#eef3fb}
+.tscroll{overflow-x:auto}.agrid{border-collapse:collapse;font-size:10px}.agrid th{font-weight:600;color:var(--mut);padding:2px 3px;white-space:nowrap;text-align:left}.agrid td{width:14px;min-width:14px;height:16px;border:1px solid #fff}.agrid td.w{background:#3b6fd8}.agrid td.f{background:#e6ebf2}.agrid td.hl{outline:2px solid #f59f00}.agrid tr.mine th{color:#1c3f8a}.agrid th.cur{color:#f59f00}.exc{background:#f1f4f9;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13.5px}.exsel{width:100%;padding:8px;border-radius:10px;border:1px solid #d5dce6;margin:2px 0 8px;font-size:14px;background:#fff}.cpt{border-collapse:collapse;width:100%;font-size:12.5px;text-align:center}.cpt th,.cpt td{padding:5px 4px;border-bottom:1px solid #e6ebf2}.cpt tr>th:first-child{text-align:left;white-space:nowrap}.cpt tr:first-child th{font-size:11px;color:var(--mut);font-weight:600}.cpt tr.tot{font-weight:700;background:#eef3fb}
 .empty{color:var(--mut);font-size:14px;text-align:center;padding:24px 8px}
 .foot{font-size:12px;color:var(--mut);text-align:center;margin-top:16px}
 .foot a{color:var(--g)}
@@ -473,9 +473,30 @@ function wkLabel(n){const a=wkMonday(n),b=new Date(a);b.setDate(a.getDate()+6);r
 function annuel(){if(!ANNUEL.length)return null;const head=ANNUEL[0].map(String);const rows={};
  ANNUEL.slice(1).forEach(r=>{if(r&&r[0])rows[+r[0]]=r;});return {head,rows};}
 function yearView(){const A=annuel();
- let h=`<div class="seg2"><button id="yT" class="${S.ym==="team"?"on":""}">Équipe</button><button id="yM" class="${S.ym==="me"?"on":""}">Mes semaines</button></div>`;
+ let h=`<div class="seg2"><button id="yT" class="${S.ym==="team"?"on":""}">Équipe</button><button id="yM" class="${S.ym==="me"?"on":""}">Mes semaines</button><button id="yE" class="${S.ym==="ech"?"on":""}">Échanges</button></div>`;
  if(!A)return h+'<div class="empty">Planning annuel indisponible</div>';
  const curN=(()=>{const t=new Date();for(let n=1;n<=52;n++){const a=wkMonday(n),b=new Date(a);b.setDate(a.getDate()+7);if(t>=a&&t<b)return n;}return 0;})();
+ if(S.ym==="ech"){
+  const cols=ASSOC.map(n=>A.head.indexOf(n));
+  const W=(nm,n)=>{const v=String((A.rows[n]||[])[cols[ASSOC.indexOf(nm)]]||"").trim().toLowerCase();return v==="1"||v==="d";};
+  const me=ASSOC.includes(S.me)?S.me:(S.exMe||ASSOC[0]);const who=S.exWho||me;
+  const give=S.exG||0,take=S.exT||0;
+  const wk=n=>`S${n} (${wkLabel(n)})`;
+  h+=`<div class="card"><h2>Chercher un échange</h2>
+  <label class="note">Médecin</label><select id="exWho" class="exsel">${ASSOC.map(n=>`<option value="${n}" ${n===who?"selected":""}>${disp(n)}</option>`).join("")}</select>
+  <label class="note">Je donne la semaine (je travaille)</label><select id="exG" class="exsel"><option value="0">— choisir —</option>${Array.from({length:52},(_,i)=>i+1).filter(n=>W(who,n)).map(n=>`<option value="${n}" ${n===give?"selected":""}>${wk(n)}</option>`).join("")}</select>
+  <label class="note">Je prends la semaine (je suis libre) — facultatif</label><select id="exT" class="exsel"><option value="0">— n'importe laquelle —</option>${Array.from({length:52},(_,i)=>i+1).filter(n=>!W(who,n)).map(n=>`<option value="${n}" ${n===take?"selected":""}>${wk(n)}</option>`).join("")}</select>`;
+  if(give){
+   const cand=ASSOC.filter(o=>o!==who&&!W(o,give)&&(!take||W(o,take)));
+   h+=`<div class="ym">Possibles</div>`;
+   if(!cand.length)h+=`<div class="note">Personne n'est libre en S${give}${take?` et ne travaille en S${take}`:""}.</div>`;
+   cand.forEach(o=>{const contre=Array.from({length:52},(_,i)=>i+1).filter(n=>W(o,n)&&!W(who,n));
+    h+=`<div class="exc"><b>${disp(o)}</b> est libre en S${give}${take?` et travaille en S${take} → échange S${give} ↔ S${take} possible`:``}${!take?`<div class="note">Semaines qu'il/elle pourrait vous céder (il/elle travaille, vous êtes libre) : ${contre.map(n=>"S"+n).join(", ")||"aucune"}</div>`:""}</div>`;});
+  }
+  h+=`<div class="note">Indicatif, d'après l'onglet Annuel : l'échange reste à valider avec les intéressés.</div></div>`;
+  // grille annuelle de tous
+  h+=`<div class="card"><h2>Planning annuel de tous</h2><div class="note" style="margin:0 0 6px">■ travaillée · □ libre</div><div class="tscroll"><table class="agrid"><tr><th></th>${Array.from({length:52},(_,i)=>`<th class="${i+1===curN?"cur":""}">${i+1}</th>`).join("")}</tr>${ASSOC.map(nm=>`<tr class="${nm===who?"mine":""}"><th>${disp(nm)}</th>${Array.from({length:52},(_,i)=>{const n=i+1;const w=W(nm,n);const hl=(n===give||n===take);return `<td class="${w?"w":"f"} ${hl?"hl":""}"></td>`;}).join("")}</tr>`).join("")}</table></div></div>`;
+  return h;}
  if(S.ym==="team"){
   const cols=ASSOC.map(n=>A.head.indexOf(n));
   h+=`<div class="card"><h2>Planning annuel 2027</h2><div class="note" style="margin:0 0 6px">Nombre de présents par semaine — touchez une semaine pour l'ouvrir.</div>`;
@@ -515,6 +536,8 @@ function yearView(){const A=annuel();
  return h;}
 function bindYear(){const t=document.getElementById("yT"),m=document.getElementById("yM");
  if(t)t.onclick=()=>{S.ym="team";render();};if(m)m.onclick=()=>{S.ym="me";render();};
+ const ye=document.getElementById("yE");if(ye)ye.onclick=()=>{S.ym="ech";render();};
+ [["exWho","exWho"],["exG","exG"],["exT","exT"]].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(k==="exWho"){S.exWho=e.value;S.exG=0;S.exT=0;}else S[k]=+e.value;render();};});
  bindMe();
  document.querySelectorAll("[data-wn]").forEach(b=>b.onclick=()=>{const n=+b.dataset.wn;const i=WEEKS.findIndex(w=>w.num===n);
   if(i<0){alertBox("Semaine "+n+" : pas encore détaillée dans le planning");return;}
