@@ -1839,7 +1839,38 @@ function render(){
  main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
  bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();bindInst();bindVal();}
-function bindMe(){const sel=document.getElementById("who");if(sel)sel.onchange=()=>{S.me=sel.value;try{localStorage.setItem("planMe",S.me)}catch(e){};render();};
+let codeEtatRemote=function(nom,cb){cb({demo:true});},codeSetRemote=function(nom,code,cb){cb({ok:true,jt:"demo"});},codeVerifRemote=codeSetRemote,codeResetRemote=function(nom,cb){cb({ok:true});};
+function jtOf(n){try{return localStorage.getItem("planJt_"+n)||""}catch(e){return ""}}
+function setMe(n){S.me=n;S.apercuDe="";try{localStorage.setItem("planMe",n)}catch(e){};apercuBar();render();}
+function apercuBar(){let b=document.getElementById("apBar");if(!S.apercuDe){if(b)b.remove();return;}
+ if(!b){b=document.createElement("div");b.id="apBar";b.style.cssText="position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fde047;color:#3b2f00;padding:8px 12px;font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:8px";document.body.appendChild(b);}
+ b.innerHTML=`<span>Aperçu de l'écran de <b>${disp(S.me)}</b> (lecture seule)</span><button style="border:0;border-radius:8px;padding:7px 10px;font-weight:700;background:#3b2f00;color:#fff">Revenir à mon nom</button>`;
+ b.querySelector("button").onclick=()=>setMe(S.apercuDe);}
+// Code personnel : créé par chacun la première fois qu'il choisit son nom, demandé ensuite sur tout nouveau téléphone.
+function askCode(n,done){codeEtatRemote(n,st=>{
+ if(!st){alertBox("Connexion impossible, réessayez");done(false);return;}
+ if(st.demo){done(true);return;}
+ const neuf=!st.defini,peutVoir=VALID_POINT.includes(S.me)&&jtOf(S.me)&&n!==S.me;
+ const o=document.createElement("div");o.className="modal";
+ const inp=id=>`<input id="${id}" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" class="exsel" style="font-size:22px;letter-spacing:6px;text-align:center">`;
+ o.innerHTML=`<div class="mbox"><b>${disp(n)}</b><p style="margin:6px 0 10px">${neuf?"Première fois : choisissez votre <b>code personnel</b> (4 à 6 chiffres). Il vous sera demandé sur un nouveau téléphone et empêche quelqu'un d'autre d'utiliser votre nom.":"Saisissez votre code personnel."}</p>${inp("pc1")}${neuf?`<div class="note" style="margin:0 0 2px">Confirmez :</div>`+inp("pc2"):""}<div id="pcErr" class="note" style="color:#c92a2a;min-height:18px"></div><button class="agb" id="pcOk" style="margin:0 0 8px">Valider</button>${peutVoir?`<button class="aglink" id="pcVoir" style="width:100%;margin-bottom:8px">Simple aperçu de son écran (sans code)</button>`:""}<button class="aglink" id="pcNo" style="width:100%">Annuler</button>${neuf?"":`<div class="note">Code oublié : demandez à un valideur (Bonifazi, Autet, Merson) de le réinitialiser.</div>`}</div>`;
+ document.body.appendChild(o);const err=o.querySelector("#pcErr"),ok=o.querySelector("#pcOk");setTimeout(()=>{try{o.querySelector("#pc1").focus()}catch(e){}},50);
+ o.querySelector("#pcNo").onclick=()=>{o.remove();done(false);};
+ const v=o.querySelector("#pcVoir");if(v)v.onclick=()=>{const moi=S.apercuDe||S.me;o.remove();S.me=n;S.apercuDe=moi;apercuBar();render();};
+ ok.onclick=()=>{const c=o.querySelector("#pc1").value.trim();if(!/^\d{4,6}$/.test(c)){err.textContent="4 à 6 chiffres";return;}
+  if(neuf&&c!==o.querySelector("#pc2").value.trim()){err.textContent="Les deux codes sont différents";return;}
+  ok.disabled=true;err.textContent="Vérification…";
+  (neuf?codeSetRemote:codeVerifRemote)(n,c,r=>{ok.disabled=false;if(r&&r.ok&&r.jt){try{localStorage.setItem("planJt_"+n,r.jt)}catch(e){};o.remove();done(true);}else err.textContent=(r&&r.raison)||"Échec, réessayez";});};});}
+function checkIdent(){if(S.me&&!S.apercuDe&&!jtOf(S.me)&&!window._ci){window._ci=1;const n=S.me;askCode(n,ok=>{window._ci=0;if(!ok){S.me="";try{localStorage.removeItem("planMe")}catch(e){}}render();});}}
+function identPerdue(){if(S.apercuDe){alertBox("Aperçu : action impossible au nom d'un autre");return;}if(!S.me)return;try{localStorage.removeItem("planJt_"+S.me)}catch(e){};alertBox("Code personnel à saisir");checkIdent();}
+function resetCodeCard(){if(!VALID_POINT.includes(S.me)||S.apercuDe)return"";const o=n=>`<option value="${n}">${disp(n)}</option>`;
+ return `<div class="note" style="margin-top:12px">Code personnel oublié par un collègue :</div><select id="rcWho" class="exsel"><option value="">Choisir…</option>${ASSOC.map(o).join("")}${IADE_NAMES.map(o).join("")}</select><button class="aglink" id="rcGo" style="width:100%">Réinitialiser son code</button>`;}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#rcGo");if(!b)return;const n=(document.getElementById("rcWho")||{}).value;if(!n)return;b.disabled=true;
+ codeResetRemote(n,r=>{b.disabled=false;alertBox(r&&r.ok?"Code de "+disp(n)+" réinitialisé : il en choisira un nouveau":(r&&r.raison)||"Échec");});});
+function bindMe(){const sel=document.getElementById("who");if(sel)sel.onchange=()=>{const n=sel.value;if(!n){S.me="";S.apercuDe="";try{localStorage.setItem("planMe","")}catch(e){};apercuBar();render();return;}
+  if(S.apercuDe&&n===S.apercuDe){setMe(n);return;}
+  if(jtOf(n)){setMe(n);return;}
+  askCode(n,ok=>{if(ok)setMe(n);else render();});};
  const cb=document.getElementById("def");if(cb)cb.onchange=()=>{S.def=cb.checked;try{localStorage.setItem("planDef",S.def?"1":"0")}catch(e){};};}
 function dispI(n){return String(n).replace(/\s+([a-zà-ÿ])\.?$/i,(m,c)=>" "+c.toUpperCase()+".");}
 function disp(n){return NAMES[n]||dispI(n);}
@@ -1889,7 +1920,7 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  if(notes.length)h+=`<div class="card"><h2>Remarques de la semaine</h2>${notes.map(p=>`<div class="row"><div class="who">${disp(p.name)}</div><div class="note" style="margin:0;text-align:right">${p.note}</div></div>`).join("")}</div>`;
  return h;}
 function nameSel(){const o=n=>`<option ${n===S.me?"selected":""} value="${n}">${disp(n)}</option>`;return `<select id="who"><option value="">Choisir mon nom…</option><optgroup label="Anesthésistes">${ASSOC.map(o).join("")}</optgroup>${IADE_NAMES.length?`<optgroup label="IADE">${IADE_NAMES.map(o).join("")}</optgroup>`:""}</select>`;}
-function settingsCard(){return `<div class="card"><h2>Réglages</h2>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label><div class="note">Mémorisé sur ce téléphone.</div>${instBtn()}${S.me&&ASSOC.includes(S.me)?`<button class="agb" id="agBtn">Ajouter mon planning à mon agenda</button><div id="agOut"></div>`:""}${adminPointageBtns()}</div>`;}
+function settingsCard(){return `<div class="card"><h2>Réglages</h2>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label><div class="note">Mémorisé sur ce téléphone.</div>${instBtn()}${S.me&&ASSOC.includes(S.me)?`<button class="agb" id="agBtn">Ajouter mon planning à mon agenda</button><div id="agOut"></div>`:""}${adminPointageBtns()}${resetCodeCard()}</div>`;}
 let agendaRemote=function(nom,cb){cb(null,true);};let agendaGoogleRemote=function(m,cb){setTimeout(()=>cb({ok:true}),400);};
 // ===== Disponibilités pour consultations supplémentaires (cs) =====
 let DISPOS=[];// [date dd/MM/yyyy, nom, demi, statut]
@@ -2273,13 +2304,17 @@ function doInstall(){
 function bindInst(){document.querySelectorAll(".inst").forEach(b=>b.onclick=doInstall);}
 (function(){const l=document.getElementById("lock");if(l&&!isStandalone()){const d=document.createElement("div");d.innerHTML=instBtn();if(d.firstChild){d.firstChild.classList.add("inst-lock");l.appendChild(d.firstChild);bindInst();}}})();
 const API="https://script.google.com/macros/s/AKfycbyU4Z6jdi3qi8ijb6NKn7rD2w5r9VilIQ6EcLoUKY2hAYJ5kOgCqq0dkW9N5SiWg4Ac/exec";
-function api(body){return fetch(API,{method:"POST",credentials:"omit",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json()).then(j=>j.r);}
+function api(body){const moi=(S.apercuDe||S.me)||"";body=Object.assign({moi:S.apercuDe?S.me:moi,jt:S.apercuDe?"":jtOf(moi)},body);return fetch(API,{method:"POST",credentials:"omit",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json()).then(j=>{if(j.r&&j.r.identite===false)identPerdue();return j.r;});}
+codeEtatRemote=function(nom,cb){api({action:"codeetat",pin:window.PIN,nom}).then(r=>cb(r)).catch(()=>cb(null));};
+codeSetRemote=function(nom,code,cb){api({action:"codeset",pin:window.PIN,nom,code}).then(r=>cb(r)).catch(()=>cb(null));};
+codeVerifRemote=function(nom,code,cb){api({action:"codeverif",pin:window.PIN,nom,code}).then(r=>cb(r)).catch(()=>cb(null));};
+codeResetRemote=function(nom,cb){api({action:"codereset",pin:window.PIN,nom}).then(r=>cb(r)).catch(()=>cb(null));};
 let SHOWN=false;
 function askData(pin){document.getElementById("err").textContent="Vérification…";
  // ouverture instantanée : dernières données gardées sur le téléphone, puis mise à jour en arrière-plan
  try{const c=localStorage.getItem("planData");if(c&&pin===localStorage.getItem("planPin")&&!SHOWN){window.PIN=pin;document.getElementById("lock").style.display="none";loadData(JSON.parse(c));SHOWN=true;}}catch(e){}
  api({action:"data",pin}).then(r=>{if(!r){SHOWN=false;document.getElementById("lock").style.display="";document.getElementById("err").textContent="Code incorrect";try{localStorage.removeItem("planPin");localStorage.removeItem("planData")}catch(e){};return;}
-  window.PIN=pin;try{localStorage.setItem("planPin",pin);localStorage.setItem("planData",r)}catch(e){};document.getElementById("lock").style.display="none";if(SHOWN)reloadKeep(JSON.parse(r));else{loadData(JSON.parse(r));SHOWN=true;}})
+  window.PIN=pin;try{localStorage.setItem("planPin",pin);localStorage.setItem("planData",r)}catch(e){};document.getElementById("lock").style.display="none";if(SHOWN)reloadKeep(JSON.parse(r));else{loadData(JSON.parse(r));SHOWN=true;}checkIdent();})
  .catch(e=>{document.getElementById("err").textContent="Erreur de connexion, réessayez";});}
 document.getElementById("go").onclick=()=>askData(document.getElementById("pin").value.trim());
 document.getElementById("pin").addEventListener("keydown",e=>{if(e.key==="Enter")askData(e.target.value.trim());});
