@@ -2274,16 +2274,19 @@ function bindInst(){document.querySelectorAll(".inst").forEach(b=>b.onclick=doIn
 (function(){const l=document.getElementById("lock");if(l&&!isStandalone()){const d=document.createElement("div");d.innerHTML=instBtn();if(d.firstChild){d.firstChild.classList.add("inst-lock");l.appendChild(d.firstChild);bindInst();}}})();
 const API="https://script.google.com/macros/s/AKfycbyU4Z6jdi3qi8ijb6NKn7rD2w5r9VilIQ6EcLoUKY2hAYJ5kOgCqq0dkW9N5SiWg4Ac/exec";
 function api(body){return fetch(API,{method:"POST",credentials:"omit",redirect:"follow",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(body)}).then(r=>r.json()).then(j=>j.r);}
+let SHOWN=false;
 function askData(pin){document.getElementById("err").textContent="Vérification…";
- api({action:"data",pin}).then(r=>{if(!r){document.getElementById("err").textContent="Code incorrect";try{localStorage.removeItem("planPin")}catch(e){};return;}
-  window.PIN=pin;try{localStorage.setItem("planPin",pin)}catch(e){};document.getElementById("lock").style.display="none";loadData(JSON.parse(r));})
+ // ouverture instantanée : dernières données gardées sur le téléphone, puis mise à jour en arrière-plan
+ try{const c=localStorage.getItem("planData");if(c&&pin===localStorage.getItem("planPin")&&!SHOWN){window.PIN=pin;document.getElementById("lock").style.display="none";loadData(JSON.parse(c));SHOWN=true;}}catch(e){}
+ api({action:"data",pin}).then(r=>{if(!r){SHOWN=false;document.getElementById("lock").style.display="";document.getElementById("err").textContent="Code incorrect";try{localStorage.removeItem("planPin");localStorage.removeItem("planData")}catch(e){};return;}
+  window.PIN=pin;try{localStorage.setItem("planPin",pin);localStorage.setItem("planData",r)}catch(e){};document.getElementById("lock").style.display="none";if(SHOWN)reloadKeep(JSON.parse(r));else{loadData(JSON.parse(r));SHOWN=true;}})
  .catch(e=>{document.getElementById("err").textContent="Erreur de connexion, réessayez";});}
 document.getElementById("go").onclick=()=>askData(document.getElementById("pin").value.trim());
 document.getElementById("pin").addEventListener("keydown",e=>{if(e.key==="Enter")askData(e.target.value.trim());});
 (function(){let p="";try{p=localStorage.getItem("planPin")||""}catch(e){};if(p)askData(p);})();
 sendMsgRemote=function(date,poste,auteur,texte,cb){api({action:"message",pin:window.PIN,date,poste,auteur,texte}).then(r=>cb(r,false)).catch(()=>{alertBox("Échec d'envoi");cb(null);});};
 refreshRemote=function(cb){api({action:"refresh",pin:window.PIN}).then(r=>{if(r)reloadKeep(JSON.parse(r));cb&&cb();}).catch(()=>cb&&cb());};
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&window.PIN)refreshRemote();});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&window.PIN)api({action:"data",pin:window.PIN}).then(r=>{if(r){try{localStorage.setItem("planData",r)}catch(e){};reloadKeep(JSON.parse(r));}}).catch(()=>{});});
 saveSalleRemote=function(date,nom,am,pm,cb){api({action:"salle",pin:window.PIN,date,nom,am,pm}).then(r=>cb(!!r,false)).catch(()=>cb(false));};
 sendDemRemote=function(o,cb){api(Object.assign({action:"demande",pin:window.PIN},o)).then(r=>{if(r&&r.ok){DEM=(parseDem(r.demandes),DEM);cb(true,false);}else cb(false);}).catch(()=>cb(false));};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
