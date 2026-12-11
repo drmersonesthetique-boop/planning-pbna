@@ -68,7 +68,7 @@ select{width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:1px
 .big .bb{border-radius:14px;padding:14px 16px;margin:8px 0;font-size:22px;font-weight:750}
 .big .bb small{display:block;font-size:12px;font-weight:600;opacity:.75;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
 .seg2{display:flex;background:#e2e8f1;border-radius:10px;padding:3px;margin:10px 0 0}
-.seg2 button{flex:1;border:0;background:none;color:var(--g);font-size:14px;padding:8px;border-radius:8px;font-weight:650}
+.seg2 button{flex:1;border:0;background:none;color:var(--g);font-size:13.5px;padding:8px 2px;border-radius:8px;font-weight:650;white-space:nowrap}.grow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;background:none;border:0;border-bottom:1px solid #e6ebf2;padding:10px 0;font:inherit;color:inherit;text-align:left}.grow:last-child{border-bottom:0}.gtag{font-style:normal;font-size:11.5px;color:#92400e;background:#fff3bf;border-radius:6px;padding:1px 6px;margin-left:4px}
 .seg2 button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08)}
 .ym{font-size:12px;font-weight:750;color:var(--g);text-transform:uppercase;letter-spacing:.6px;margin:12px 0 2px}
 .yr{display:grid;grid-template-columns:96px 1fr 38px;gap:8px;align-items:center;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;padding:7px 0;font:inherit;color:inherit}
@@ -2264,8 +2264,25 @@ function wkMonday(n){const d=new Date(2027,0,4);d.setDate(d.getDate()+7*(n-1));r
 function wkLabel(n){const a=wkMonday(n),b=new Date(a);b.setDate(a.getDate()+6);return `${a.getDate()} ${MN[a.getMonth()]} → ${b.getDate()} ${MN[b.getMonth()]}`;}
 function annuel(){if(!ANNUEL.length)return null;const head=ANNUEL[0].map(String);const rows={};
  ANNUEL.slice(1).forEach(r=>{if(r&&r[0])rows[+r[0]]=r;});return {head,rows};}
+// Année › Gardes : mes gardes de maternité et mes astreintes, mois par mois, avec les dates.
+function gardesView(){
+ if(!S.me||!ASSOC.includes(S.me))return `<div class="card"><h2>Mes gardes et astreintes</h2><div class="note" style="margin:0 0 6px">Qui êtes-vous ?</div>${nameSel()}</div>`;
+ const t0=new Date();t0.setHours(0,0,0,0);const M={};
+ WEEKS.forEach((w,wi)=>{const p=w.people[S.me];if(!p)return;w.days.forEach((x,d)=>{if(!x)return;const a=(kind(p.cells[2*d])||[""])[0],b=(kind(p.cells[2*d+1])||[""])[0];
+   ["Maternité","Astreinte"].forEach(K=>{if(a!==K&&b!==K)return;const quand=a===K&&b===K?"":(a===K?" · matin":" · après-midi");
+    (M[x.month]||(M[x.month]=[])).push({x,d,wi,K,quand,we:d>=4,fer:jourFerie(x)});});});});
+ const mois=Object.keys(M).map(Number).sort((u,v)=>u-v);
+ if(!mois.length)return `<div class="card"><h2>Mes gardes et astreintes · ${disp(S.me)}</h2><div class="note" style="margin:0">Aucune garde ni astreinte dans le planning pour l'instant.</div></div>`;
+ const MOISL=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+ let tg=0,ta=0;mois.forEach(m=>M[m].forEach(e=>{if(e.K==="Maternité")tg++;else ta++;}));
+ let h=`<div class="card"><h2>Mes gardes et astreintes · ${disp(S.me)}</h2><div class="note" style="margin:0">Sur les mois déjà planifiés : <b>${tg}</b> jour${tg>1?"s":""} de garde de maternité · <b>${ta}</b> jour${ta>1?"s":""} d'astreinte. Touchez une date pour ouvrir le jour.</div></div>`;
+ mois.forEach(m=>{const L=M[m].sort((u,v)=>u.x.day-v.x.day||(u.K<v.K?1:-1));const g=L.filter(e=>e.K==="Maternité").length,a=L.length-g;
+  h+=`<div class="card"><h2>${MOISL[m]} <span style="font-weight:400;text-transform:none;letter-spacing:0">· ${g} garde${g>1?"s":""} · ${a} astreinte${a>1?"s":""}</span></h2>`+L.map(e=>{const passe=dOf(e.x)<t0;
+   return `<button class="grow" data-gw="${e.wi}" data-gd="${e.d}" style="${passe?"opacity:.5":""}"><span><b>${DNL[e.d]} ${e.x.day}</b>${e.quand}${e.fer?' <em class="gtag">férié</em>':(e.we?' <em class="gtag">week-end</em>':"")}</span><span class="chip ${e.K==="Maternité"?"t-mat":"t-ast"}">${e.K==="Maternité"?"Garde maternité":"Astreinte"}</span></button>`;}).join("")+`</div>`;});
+ return h;}
 function yearView(){const A=annuel();
- let h=`<div class="seg2"><button id="yT" class="${S.ym==="team"?"on":""}">Équipe</button><button id="yM" class="${S.ym==="me"?"on":""}">Mes semaines</button><button id="yE" class="${S.ym==="ech"?"on":""}">${isIade(S.me)?"IADE":"Échanges"}</button></div>`;
+ let h=`<div class="seg2"><button id="yT" class="${S.ym==="team"?"on":""}">Équipe</button><button id="yM" class="${S.ym==="me"?"on":""}">Mes semaines</button><button id="yE" class="${S.ym==="ech"?"on":""}">${isIade(S.me)?"IADE":"Échanges"}</button>${isIade(S.me)?"":`<button id="yG" class="${S.ym==="gar"?"on":""}">Gardes</button>`}</div>`;
+ if(S.ym==="gar"&&!isIade(S.me))return h+gardesView();
  if(!A)return h+'<div class="empty">Planning annuel indisponible</div>';
  const curN=(()=>{const t=new Date();for(let n=1;n<=52;n++){const a=wkMonday(n),b=new Date(a);b.setDate(a.getDate()+7);if(t>=a&&t<b)return n;}return 0;})();
  if(S.ym==="ech"&&isIade(S.me))return h+iadeAll(curN);
@@ -2330,6 +2347,8 @@ function yearView(){const A=annuel();
 function bindYear(){const t=document.getElementById("yT"),m=document.getElementById("yM");
  if(t)t.onclick=()=>{S.ym="team";render();};if(m)m.onclick=()=>{S.ym="me";render();};
  const ye=document.getElementById("yE");if(ye)ye.onclick=()=>{S.ym="ech";render();};
+ const yg=document.getElementById("yG");if(yg)yg.onclick=()=>{S.ym="gar";render();};
+ document.querySelectorAll("[data-gw]").forEach(b=>b.onclick=()=>{S.w=+b.dataset.gw;S.d=+b.dataset.gd;S.view="me";render();window.scrollTo(0,0);});
  [["exWho","exWho"],["exG","exG"],["exT","exT"]].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(k==="exWho"){S.exWho=e.value;S.exG=0;S.exT=0;}else S[k]=+e.value;render();};});
  bindMe();
  document.querySelectorAll("[data-wn]").forEach(b=>b.onclick=()=>{const n=+b.dataset.wn;const i=WEEKS.findIndex(w=>w.num===n);
