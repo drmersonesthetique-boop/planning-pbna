@@ -1957,15 +1957,20 @@ const CS_OBJ=(d,demi)=>demi==="Matin"?(d===4?2:1):3;
 function semTravaillee(nom,n){const A=annuel();if(!A)return true;const c=A.head.indexOf(nom);if(c<0)return true;const v=String((A.rows[n]||[])[c]||"").trim().toLowerCase();return v==="1"||v==="d";}
 function csImpact(w,d,nom,demi){if(semTravaillee(nom,w.num))return null;const p=w.people[nom];const v=p?p.cells[2*d+(demi==="Matin"?0:1)]:"";
  if(v&&(kind(v)||[""])[0]!=="OFF")return null;return ["ok","semaine non travaillée"];}// volontaires uniquement en semaine non travaillée (règle de Laurent)
-function dispoTeamCard(w,d){const x=w.days[d];if(!x||d>4)return"";const key=dkey(x);
+const JFER=["0-1","2-29","4-1","4-6","4-8","4-17","6-14","7-15","10-1","10-11","11-25"];function jourFerie(x){return !!x&&JFER.includes(x.month+"-"+x.day);}
+function dispoBtn(w,d,demi){const x=w.days[d];const key=dkey(x);const p=w.people[S.me];const v=p?p.cells[2*d+(demi==="Matin"?0:1)]:"";const k=(kind(v)||[""])[0];if(k==="Consultation"||k==="cs")return `<span class="note">${demi} : déjà en consultation</span>`;
+  if(v&&k!=="OFF")return `<span class="note">${demi} : vous travaillez (${k})</span>`;
+  const on=hasDispo(S.me,key,demi);return `<button class="dspme ${on?"on":""}" data-k="${key}" data-m="${demi}" data-on="${on?1:0}">${on?"✓ ":""}${demi}</button>`;}
+function dispoTeamCard(w,d){const x=w.days[d];if(!x||d>4||jourFerie(x))return"";const key=dkey(x);
  const P=Object.values(w.people);const nb=demi=>P.filter(p=>["Consultation","cs"].includes((kind(p.cells[2*d+(demi==="Matin"?0:1)])||[])[0])).length;
  const can=VALIDEURS.includes(S.me);
  const blk=demi=>{const L=DISPOS.filter(z=>z[0]===key&&(z[2]===demi||z[2]==="Journée")&&z[3]!=="Ajoutée").map(z=>[z[1],csImpact(w,d,z[1],demi)]).filter(z=>z[1]).sort((u,v)=>({ok:0,warn:1,bad:2}[u[1][0]]-{ok:0,warn:1,bad:2}[v[1][0]])||disp(u[0]).localeCompare(disp(v[0]),"fr"));
   const aj=DISPOS.filter(z=>z[0]===key&&(z[2]===demi||z[2]==="Journée")&&z[3]==="Ajoutée").map(z=>disp(z[1]));
   const n=nb(demi),obj=CS_OBJ(d,demi);
   return `<div class="note" style="margin:8px 0 4px"><b>${demi}</b> · ${n} en consultation / objectif ${obj}${n<obj?` <span style="color:#c62828">(manque ${obj-n})</span>`:""}</div>${L.length?L.map(([nom,im])=>`<div class="dsp ${im[0]}"><span><b>${disp(nom)}</b> — ${im[1]}</span>${can?`<button class="dspadd" data-n="${nom}" data-k="${key}" data-m="${demi}">Ajouter une cs</button>`:""}</div>`).join(""):'<div class="note">Personne de disponible</div>'}${aj.length?`<div class="note">Déjà ajoutée(s) : ${aj.join(", ")}</div>`:""}`;};
- return `<div class="card"><h2>Disponibles pour une cs</h2>${blk("Matin")}${blk("Après-midi")}<div class="note" style="margin-top:8px">Seuls les médecins en semaine non travaillée peuvent se proposer.${can?" « Ajouter une cs » inscrit « cs » dans le planning (ancienne affectation gardée en note).":""}</div></div>`;}
-function dispoMeCard(w,d){const x=w.days[d];if(!x||d>4||!S.me||!ASSOC.includes(S.me))return"";const key=dkey(x);const p=w.people[S.me];
+ const moi=S.me&&ASSOC.includes(S.me)&&!S.apercuDe?(semTravaillee(S.me,w.num)?`<div class="note" style="margin-top:10px">Vous travaillez cette semaine : vous ne pouvez pas vous proposer ce jour.</div>`:`<div class="note" style="margin:12px 0 6px"><b>Me proposer ce jour</b></div><div class="dspbtns">${dispoBtn(w,d,"Matin")}${dispoBtn(w,d,"Après-midi")}</div>`):"";
+ return `<div class="card"><h2>Disponibles pour une cs</h2>${blk("Matin")}${blk("Après-midi")}${moi}<div class="note" style="margin-top:8px">Seuls les médecins en semaine non travaillée peuvent se proposer.${can?" « Ajouter une cs » inscrit « cs » dans le planning (ancienne affectation gardée en note).":""}</div></div>`;}
+function dispoMeCard(w,d){const x=w.days[d];if(!x||d>4||jourFerie(x)||!S.me||!ASSOC.includes(S.me))return"";const key=dkey(x);const p=w.people[S.me];
  if(semTravaillee(S.me,w.num))return `<div class="card"><h2>Consultation en plus</h2><div class="note" style="margin:0">Les cs se proposent uniquement sur une semaine non travaillée. Choisissez une de vos semaines libres avec les flèches ‹ ›.</div></div>`;
  const btn=demi=>{const v=p?p.cells[2*d+(demi==="Matin"?0:1)]:"";const k=(kind(v)||[""])[0];if(k==="Consultation"||k==="cs")return `<span class="note">${demi} : déjà en consultation</span>`;
   if(v&&k!=="OFF")return `<span class="note">${demi} : vous travaillez (${k})</span>`;
