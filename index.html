@@ -1988,22 +1988,41 @@ let pointerRemote=function(o,cb){setTimeout(()=>cb({ok:true,heure:"08:02",type:o
 let qrRemote=function(cb){cb({jeton:"DEMO"},true);};
 let posRemote=function(lat,lon,cb){cb({ok:true},true);};
 let POINT_JOUR=[];
+// Position : on commence à la chercher dès l'ouverture de la fenêtre de pointage, pour que le clic soit immédiat.
+let PT_FIX=null,PT_WATCH=null,PT_ERR="";
+function ptWatchStart(){PT_FIX=null;PT_ERR="";if(!navigator.geolocation||PT_WATCH!==null)return;
+ try{PT_WATCH=navigator.geolocation.watchPosition(p=>{if(!PT_FIX||p.coords.accuracy<=PT_FIX.accuracy)PT_FIX=p.coords;},e=>{PT_ERR=e.code===1?"Localisation refusée : autorisez-la pour ce site dans les réglages du téléphone":"";},{enableHighAccuracy:true,timeout:20000,maximumAge:0});}catch(e){}}
+function ptWatchStop(){if(PT_WATCH!==null){try{navigator.geolocation.clearWatch(PT_WATCH)}catch(e){};PT_WATCH=null;}}
 function getPos(cb){if(!navigator.geolocation){cb(null,"Localisation non disponible sur ce téléphone");return;}
- navigator.geolocation.getCurrentPosition(p=>cb(p.coords),e=>cb(null,e.code===1?"Localisation refusée : autorisez-la pour ce site dans les réglages du téléphone":"Position introuvable, réessayez près d'une fenêtre"),{enableHighAccuracy:true,timeout:20000,maximumAge:0});}
+ if(PT_WATCH===null){navigator.geolocation.getCurrentPosition(p=>cb(p.coords),e=>cb(null,e.code===1?"Localisation refusée : autorisez-la pour ce site dans les réglages du téléphone":"Position introuvable, réessayez près d'une fenêtre"),{enableHighAccuracy:true,timeout:20000,maximumAge:0});return;}
+ const t0=Date.now();(function wait(){if(PT_ERR){cb(null,PT_ERR);return;}
+  if(PT_FIX&&(PT_FIX.accuracy<=100||Date.now()-t0>4000)){cb(PT_FIX);return;}
+  if(Date.now()-t0>15000){cb(null,"Position introuvable, réessayez près d'une fenêtre");return;}setTimeout(wait,200);})();}
+// Pointages du jour mémorisés sur ce téléphone : on ne propose que le bouton logique (Arrivée, puis Départ).
+function ptToday(){return new Date().toLocaleDateString("fr-FR");}
+function ptLoad(){try{const o=JSON.parse(localStorage.getItem("planPt")||"null");if(o&&o.d===ptToday()&&o.n===S.me)return o.j||[];}catch(e){}return [];}
+function ptSave(j){try{localStorage.setItem("planPt",JSON.stringify({d:ptToday(),n:S.me,j:j||[]}))}catch(e){}}
+function ptButtons(){const j=ptLoad();const last=j.length?j[j.length-1]:"";const arr=j.some(x=>x.indexOf("Arrivée")===0),dep=j.some(x=>x.indexOf("Départ")===0);
+ const A=`<button data-t="Arrivée" class="ptgo" style="width:100%">Arrivée</button>`,D=`<button data-t="Départ" class="ptgo dep" style="width:100%">Départ</button>`;
+ const lien=(t,txt)=>`<button data-t="${t}" class="ptgo ptalt" style="background:none;color:#526077;font:400 13px inherit;padding:10px 4px 0;text-decoration:underline;width:100%">${txt}</button>`;
+ const deja=j.length?`<div class="note" style="margin:0 0 8px">Déjà pointé aujourd'hui : ${j.join(" · ")}</div>`:"";
+ if(last.indexOf("Arrivée")===0)return deja+D+lien("Arrivée","Erreur ? Pointer une nouvelle arrivée");
+ if(arr&&dep)return deja+`<div class="note" style="margin:0 0 6px">Journée complète.</div>`+lien("Arrivée","Pointer une nouvelle arrivée")+lien("Départ","Pointer un nouveau départ");
+ return deja+A+lien("Départ","Arrivée oubliée ce matin ? Pointer seulement le départ");}
 function openPointage(){const o=document.createElement("div");o.className="modal";o.id="ptModal";
  const who=S.me?(isIade(S.me)?dispI(S.me):disp(S.me)):"";
- o.innerHTML=`<div class="mbox"><b>Pointage</b>${S.me&&!isIade(S.me)&&S.me!==TEST_POINT?`<p>Le pointage est réservé aux IADE.</p>`:S.me?`<p style="margin:6px 0 12px">${who} — ${new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}</p>${S.me===TEST_POINT?`<div class="note" style="margin:0 0 8px">Essai : enregistré avec la mention « Essai », non compté dans le récapitulatif.</div>`:""}<div class="ptb"><button data-t="Arrivée" class="ptgo">Arrivée</button><button data-t="Départ" class="ptgo dep">Départ</button></div><div id="ptMsg" class="note"></div>`:`<p>Choisissez d'abord votre prénom dans « Mon planning » (Réglages), puis scannez à nouveau le QR code.</p>`}<button class="ptclose">Fermer</button></div>`;
- document.body.appendChild(o);o.querySelector(".ptclose").onclick=()=>o.remove();
+ o.innerHTML=`<div class="mbox"><b>Pointage</b>${S.me&&!isIade(S.me)&&S.me!==TEST_POINT?`<p>Le pointage est réservé aux IADE.</p>`:S.me?`<p style="margin:6px 0 12px">${who} — ${new Date().toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long"})}</p>${S.me===TEST_POINT?`<div class="note" style="margin:0 0 8px">Essai : enregistré avec la mention « Essai », non compté dans le récapitulatif.</div>`:""}${ptButtons()}<div id="ptMsg" class="note"></div>`:`<p>Choisissez d'abord votre prénom dans « Mon planning » (Réglages), puis scannez à nouveau le QR code.</p>`}<button class="ptclose">Fermer</button></div>`;
+ document.body.appendChild(o);o.querySelector(".ptclose").onclick=()=>{ptWatchStop();o.remove();};if(o.querySelector(".ptgo"))ptWatchStart();
  o.querySelectorAll(".ptgo").forEach(b=>b.onclick=()=>{const m=o.querySelector("#ptMsg");o.querySelectorAll(".ptgo").forEach(x=>x.disabled=true);m.textContent="Localisation en cours…";
   getPos((c,err)=>{if(!c){m.textContent=err;o.querySelectorAll(".ptgo").forEach(x=>x.disabled=false);return;}
    m.textContent="Enregistrement…";
    pointerRemote({type:b.dataset.t,jeton:window.PTOKEN,lat:c.latitude,lon:c.longitude,acc:c.accuracy},(r,demo)=>{o.querySelectorAll(".ptgo").forEach(x=>x.disabled=false);
     if(!r){m.textContent="Échec de connexion, réessayez.";return;}
     if(!r.ok){m.innerHTML=`<span style="color:#c62828">${r.raison||"Refusé"}</span>`;return;}
-    POINT_JOUR=r.jour||[];window.PTOKEN=null;const pr=S.me===TEST_POINT?"Laurent":String(S.me).trim().split(/\s+/)[0];
+    POINT_JOUR=r.jour||[];ptSave(POINT_JOUR);ptWatchStop();window.PTOKEN=null;const pr=S.me===TEST_POINT?"Laurent":String(S.me).trim().split(/\s+/)[0];
     o.querySelector(".mbox").innerHTML=`<div style="text-align:center;padding:8px 4px"><div style="font-size:26px;font-weight:800;color:${r.type==="Arrivée"?"#2b8a3e":"#1b4f8f"};line-height:1.25">${r.type==="Arrivée"?"Bonjour":"Belle fin de journée"} ${pr}</div><p style="margin:12px 0 4px;font-size:16px">${r.type==="Arrivée"?"Arrivée enregistrée":"Départ enregistré"} à <b>${r.heure}</b>${demo?" (aperçu)":""}</p>${r.remarque?`<div class="note">${r.remarque}</div>`:""}${r.type==="Arrivée"?`<div class="note" style="margin-top:8px">Veuillez scanner à nouveau le QR code à votre départ.</div>`:""}</div><button class="ptclose">Fermer</button>`;
     o.querySelector(".ptclose").onclick=()=>o.remove();setTimeout(()=>o.remove(),6000);render();});});});}
-function pointageCard(){if(!S.me||!isIade(S.me))return"";
+function pointageCard(){if(!S.me||!isIade(S.me))return"";POINT_JOUR=ptLoad();
  return `<div class="card"><h2>Pointage</h2><div class="note" style="margin:0 0 8px"><b>Veuillez scanner le QR code à votre arrivée et à votre départ.</b><br>Il est affiché au vestiaire : ouvrez l'appareil photo du téléphone, visez le code, puis touchez « Arrivée » ou « Départ ». La localisation est vérifiée au moment du pointage uniquement.</div>${POINT_JOUR.length?`<div class="chips">${POINT_JOUR.map(x=>`<span class="chip">${x}</span>`).join("")}</div>`:`<div class="note">Aucun pointage enregistré aujourd'hui sur ce téléphone.</div>`}</div>`;}
 function adminPointageBtns(){if(!VALID_POINT.includes(S.me))return"";
  return `<button class="agb" id="qrSheetBtn">Feuille QR du pointage IADE</button><button class="agb" id="clinPosBtn">Enregistrer ici la position de la clinique</button><div class="note">À faire une fois, sur place, au centre de la clinique.</div>`;}
