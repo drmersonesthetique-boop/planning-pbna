@@ -1801,7 +1801,7 @@ function loadData(input){
  if(S.def&&S.me)S.view="me";
  render();
  if(window.PTOKEN)setTimeout(openPointage,300);
- if(!window._dispLoaded){window._dispLoaded=1;setTimeout(loadDispos,50);}}
+ if(!window._dispLoaded){window._dispLoaded=1;setTimeout(loadDispos,50);setTimeout(loadEch,120);}}
 function reloadKeep(input){const w=S.w,d=S.d,v=S.view;loadData(input);S.w=w;S.d=d;S.view=v;render();}
 function dOf(x){return new Date(2027,x.month,x.day);}
 function sameDay(a,b){return a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();}
@@ -2060,7 +2060,7 @@ function meView(w){
  if(!S.me)return `<div class="card"><h2>Mon planning</h2><div class="note" style="margin:0 0 4px">Qui êtes-vous ?</div>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label></div>`;
  const p=w.people[S.me];const t=new Date();
  // petite vue semaine
- let h=besoinCard(w)+`<div class="card mini"><h2>Ma semaine · ${disp(S.me)}</h2><div class="mg">`;
+ let h=besoinCard(w)+echBanner()+`<div class="card mini"><h2>Ma semaine · ${disp(S.me)}</h2><div class="mg">`;
  w.days.forEach((x,d)=>{if(!x){h+=`<div class="mc off"><span>${DN[d]}</span><b>–</b></div>`;return;}
   const a=p?kind(p.cells[2*d]):null,b=p?kind(p.cells[2*d+1]):null;
   const today=sameDay(dOf(x),t);
@@ -2285,24 +2285,39 @@ function permCanTake(o,U,minus){const autres=permUnits(o).filter(u=>u.wi===U.wi&
  if(v.length&&U.days[0]<5)notes.push("ce jour : "+[...new Set(v)].join(" / "));
  if(d>0&&p&&(kind(p.cells[2*(d-1)])||[""])[0]==="Maternité")return [false,"de garde la veille"];
  return [true,notes.join(" · ")];}
-function gardeExchangeCard(){const who=S.gxWho&&ASSOC.includes(S.gxWho)?S.gxWho:S.me;const mine=permUnits(who).filter(u=>!u.past);
+let ECH=[];let echListRemote=function(cb){cb(ECH,true);},echProposerRemote=function(o,cb){ECH.push({id:"E"+Date.now(),le:"aperçu",de:S.me,donne:o.donne,dd:o.dd,a:o.a,prend:o.prend,dp:o.dp,statut:"En attente",rep:""});cb({ok:true,list:ECH},true);},echRepondreRemote=function(o,cb){ECH=ECH.map(e=>e.id===o.id?Object.assign({},e,{statut:o.rep==="accepter"?"Accepté":o.rep==="annuler"?"Annulé":"Refusé"}):e);cb({ok:true,list:ECH},true);};
+function loadEch(){echListRemote((r)=>{if(Array.isArray(r)){ECH=r;if(S.view==="year"||S.view==="me")render();}});}
+function uDates(u){return u.days.map(d=>{const x=WEEKS[u.wi].days[d];return ("0"+x.day).slice(-2)+"/"+("0"+(x.month+1)).slice(-2)+"/2027";}).join(",");}
+// Demandes d'échange me concernant : reçues (Accepter / Refuser), envoyées (Annuler), puis les dernières traitées.
+function echCard(){if(!S.me||!ASSOC.includes(S.me)||S.apercuDe)return"";const rec=ECH.filter(e=>e.a===S.me&&e.statut==="En attente"),env=ECH.filter(e=>e.de===S.me&&e.statut==="En attente"),fin=ECH.filter(e=>(e.a===S.me||e.de===S.me)&&e.statut!=="En attente").slice(-4).reverse();
+ if(!rec.length&&!env.length&&!fin.length)return"";
+ const txt=e=>`<b>${disp(e.de)}</b> donne « ${e.donne} »${e.prend?` et prend « ${e.prend} » de <b>${disp(e.a)}</b>`:` à <b>${disp(e.a)}</b> (sans retour)`}`;
+ let h=`<div class="card" ${rec.length?'style="border:2px solid #1b4f8f"':""}><h2>Demandes d'échange</h2>`;
+ rec.forEach(e=>{h+=`<div class="dsp warn" style="display:block"><div>${txt(e)}<br><span class="note" style="margin:0">Demandé le ${e.le}. Si vous acceptez, le planning est modifié aussitôt.</span></div><div class="dspbtns" style="margin-top:8px"><button class="dspme on echr" data-id="${e.id}" data-r="accepter">Accepter</button><button class="dspme echr" data-id="${e.id}" data-r="refuser">Refuser</button></div></div>`;});
+ env.forEach(e=>{h+=`<div class="dsp" style="background:#f1f4f9"><span>${txt(e)}<br><span class="note" style="margin:0">En attente de la réponse de ${disp(e.a)}</span></span><button class="dspadd echr" data-id="${e.id}" data-r="annuler" style="background:#868e96">Annuler</button></div>`;});
+ fin.forEach(e=>{h+=`<div class="dsp ${e.statut==="Accepté"?"ok":""}" style="${e.statut==="Accepté"?"":"background:#f1f4f9"}"><span>${txt(e)}<br><span class="note" style="margin:0">${e.statut}${e.rep?" le "+e.rep:""}${e.statut==="Accepté"?" — inscrit dans le planning":""}</span></span></div>`;});
+ return h+`</div>`;}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".echr,.echp");if(!b)return;b.disabled=true;
+ const fin=(r,ok)=>{b.disabled=false;if(!r){alertBox("Échec de connexion, réessayez");return;}if(r.list)ECH=r.list;if(!r.ok){alertBox(r.raison||"Refusé");render();return;}alertBox(ok);if(r.fait&&typeof refreshRemote==="function")refreshRemote();render();};
+ if(b.classList.contains("echr"))echRepondreRemote({id:b.dataset.id,rep:b.dataset.r},(r,demo)=>fin(r,b.dataset.r==="accepter"?"Échange accepté : le planning est mis à jour"+(demo?" (aperçu)":""):b.dataset.r==="annuler"?"Demande annulée":"Demande refusée"));
+ else echProposerRemote({donne:b.dataset.gl,dd:b.dataset.gd2,a:b.dataset.o,prend:b.dataset.tl||"",dp:b.dataset.td||""},(r,demo)=>{S.gxG="";S.gxT="";fin(r,"Demande envoyée à "+disp(b.dataset.o)+(demo?" (aperçu)":""));});});
+function echBanner(){const n=ECH.filter(e=>e.a===S.me&&e.statut==="En attente").length;return n&&!S.apercuDe?`<button class="agb" id="echGo" style="margin:10px 0 0;background:#1b4f8f">${n} demande${n>1?"s":""} d'échange de garde à traiter →</button>`:"";}
+document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#echGo")){S.view="year";S.ym="gar";render();window.scrollTo(0,0);}});
+function gardeExchangeCard(){if(S.apercuDe)return"";const who=S.me;const mine=permUnits(who).filter(u=>!u.past);
  const G=mine.find(u=>u.key===S.gxG)||null;
- const autres=G?ASSOC.filter(o=>o!==who).flatMap(o=>permUnits(o).filter(u=>!u.past&&u.K===G.K)):[];const T=G?autres.find(u=>u.nom+"#"+u.key===S.gxT)||null:null;
+ const autres=G?ASSOC.filter(o=>o!==who).flatMap(o=>permUnits(o).filter(u=>!u.past)):[];const T=G?autres.find(u=>u.nom+"#"+u.key===S.gxT)||null:null;
  const mk=d=>WEEKS[d.wi].days[d.days[0]];autres.sort((a,b)=>dOf(mk(a))-dOf(mk(b)));
- let h=`<div class="card"><h2>Chercher un échange de garde / d'astreinte</h2>
-  <label class="note">Médecin</label><select id="gxWho" class="exsel">${ASSOC.map(n=>`<option value="${n}" ${n===who?"selected":""}>${disp(n)}</option>`).join("")}</select>
+ const esc=t=>String(t).replace(/"/g,"&quot;");
+ let h=`<div class="card"><h2>Demander un échange de garde / d'astreinte</h2>
   <label class="note">Je donne</label><select id="gxG" class="exsel"><option value="">— choisir —</option>${mine.map(u=>`<option value="${u.key}" ${G&&u.key===G.key?"selected":""}>${u.label}</option>`).join("")}</select>
-  <label class="note">Je prends — facultatif</label><select id="gxT" class="exsel" ${G?"":"disabled"}><option value="">— n'importe laquelle —</option>${autres.map(u=>`<option value="${u.nom}#${u.key}" ${T&&T.nom===u.nom&&T.key===u.key?"selected":""}>${u.label} · ${disp(u.nom)}</option>`).join("")}</select>`;
- if(!mine.length)h+=`<div class="note">Aucune garde ni astreinte à venir pour ${disp(who)} dans les mois planifiés.</div>`;
- if(G&&T){const a=permCanTake(T.nom,G,T),b=permCanTake(who,T,G);
-  h+=`<div class="ym">Résultat</div><div class="dsp ${a[0]&&b[0]?"ok":"bad"}"><span>${a[0]&&b[0]?`<b>Échange possible</b> : ${disp(T.nom)} prend « ${G.label} », ${disp(who)} prend « ${T.label} ».`:`<b>Échange impossible</b>`}${a[0]?(a[1]?`<br>${disp(T.nom)} — ${a[1]}`:""):`<br>${disp(T.nom)} : ${a[1]}`}${b[0]?(b[1]?`<br>${disp(who)} — ${b[1]}`:""):`<br>${disp(who)} : ${b[1]}`}</span></div>`;}
- else if(G){const ok=[],ko=[];ASSOC.filter(o=>o!==who).forEach(o=>{const r=permCanTake(o,G,null);(r[0]?ok:ko).push([o,r[1]]);});
-  h+=`<div class="ym">Peuvent prendre « ${G.label} »</div>`;
-  if(!ok.length)h+=`<div class="note">Personne ne peut la prendre sans échange. Choisissez ci-dessus ce que vous prendriez en retour.</div>`;
-  ok.forEach(([o,n])=>{const retour=permUnits(o).filter(u=>!u.past&&u.K===G.K&&permCanTake(who,u,G)[0]&&permCanTake(o,G,u)[0]);
-   h+=`<div class="exc"><b>${disp(o)}</b>${n?` <span class="note" style="margin:0">(${n})</span>`:""}<div class="note">En retour, vous pourriez prendre : ${retour.length?retour.map(u=>u.label).join(" ; "):"aucune de ses "+(G.K==="Maternité"?"gardes":"astreintes")+" à venir"}</div></div>`;});
-  if(ko.length)h+=`<div class="note" style="margin-top:8px">Ne peuvent pas : ${ko.map(([o,n])=>disp(o)+" ("+n+")").join(" ; ")}</div>`;}
- return h+`<div class="note" style="margin-top:8px">Indicatif : règle « pas deux permanences la même semaine, sauf garde du samedi + astreinte du mardi », pas de permanence le lendemain d'une garde. L'échange reste à valider entre vous, puis à faire inscrire par un valideur.</div></div>`;}
+  <label class="note">Je prends en retour — facultatif</label><select id="gxT" class="exsel" ${G?"":"disabled"}><option value="">— rien / à voir —</option>${autres.map(u=>`<option value="${u.nom}#${u.key}" ${T&&T.nom===u.nom&&T.key===u.key?"selected":""}>${u.label} · ${disp(u.nom)}</option>`).join("")}</select>`;
+ if(!mine.length)h+=`<div class="note">Aucune garde ni astreinte à venir dans les mois planifiés.</div>`;
+ if(G&&T){const a=permCanTake(T.nom,G,T),b=permCanTake(who,T,G);const av=[a[0]?a[1]&&disp(T.nom)+" — "+a[1]:disp(T.nom)+" : "+a[1],b[0]?b[1]&&"Vous — "+b[1]:"Vous : "+b[1]].filter(Boolean);
+  h+=`<div class="ym">Votre demande</div><div class="dsp ${a[0]&&b[0]?"ok":"warn"}" style="display:block"><div>${disp(T.nom)} prend « ${G.label} », vous prenez « ${T.label} ».${av.length?`<br><span class="note" style="margin:0">${a[0]&&b[0]?"":"À savoir : "}${av.join(" · ")}</span>`:""}</div><button class="agb echp" style="margin:10px 0 0" data-o="${esc(T.nom)}" data-gl="${esc(G.label)}" data-gd2="${uDates(G)}" data-tl="${esc(T.label)}" data-td="${uDates(T)}">Proposer cet échange à ${disp(T.nom)}</button></div>`;}
+ else if(G){const L=ASSOC.filter(o=>o!==who).map(o=>[o,permCanTake(o,G,null)]).sort((u,v)=>(v[1][0]-u[1][0])||disp(u[0]).localeCompare(disp(v[0]),"fr"));
+  h+=`<div class="ym">À qui proposer « ${G.label} » ?</div><div class="note" style="margin:0 0 6px">Sans retour. Pour un échange, choisissez ci-dessus ce que vous prenez.</div>`;
+  L.forEach(([o,r])=>{h+=`<div class="dsp ${r[0]?"ok":""}" style="${r[0]?"":"background:#f1f4f9"}"><span><b>${disp(o)}</b>${r[1]?`<br><span class="note" style="margin:0">${r[1]}</span>`:""}</span><button class="dspadd echp" data-o="${esc(o)}" data-gl="${esc(G.label)}" data-gd2="${uDates(G)}">Proposer</button></div>`;});}
+ return h+`<div class="note" style="margin-top:8px">Aucune règle ne bloque une demande : les remarques sont données à titre d'information. Dès que l'autre médecin accepte, le planning est modifié automatiquement (les journées concernées sont permutées entre vous deux).</div></div>`;}
 // Année › Gardes : mes gardes de maternité et mes astreintes, mois par mois, avec les dates.
 function gardesView(){
  if(!S.me||!ASSOC.includes(S.me))return `<div class="card"><h2>Mes gardes et astreintes</h2><div class="note" style="margin:0 0 6px">Qui êtes-vous ?</div>${nameSel()}</div>`;
@@ -2311,11 +2326,11 @@ function gardesView(){
    ["Maternité","Astreinte"].forEach(K=>{if(a!==K&&b!==K)return;const quand=a===K&&b===K?"":(a===K?" · matin":" · après-midi");
     (M[x.month]||(M[x.month]=[])).push({x,d,wi,K,quand,we:d>=4,fer:jourFerie(x)});});});});
  const mois=Object.keys(M).map(Number).sort((u,v)=>u-v);
- if(!mois.length)return `<div class="card"><h2>Mes gardes et astreintes · ${disp(S.me)}</h2><div class="note" style="margin:0">Aucune garde ni astreinte dans le planning pour l'instant.</div></div>`+gardeExchangeCard();
+ if(!mois.length)return `<div class="card"><h2>Mes gardes et astreintes · ${disp(S.me)}</h2><div class="note" style="margin:0">Aucune garde ni astreinte dans le planning pour l'instant.</div></div>`+echCard()+gardeExchangeCard();
  const MOISL=["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
  let tg=0,ta=0;mois.forEach(m=>M[m].forEach(e=>{if(e.K==="Maternité")tg++;else ta++;}));
  let h=`<div class="card"><h2>Mes gardes et astreintes · ${disp(S.me)}</h2><div class="note" style="margin:0">Sur les mois déjà planifiés : <b>${tg}</b> jour${tg>1?"s":""} de garde de maternité · <b>${ta}</b> jour${ta>1?"s":""} d'astreinte. Touchez une date pour ouvrir le jour.</div></div>`;
- h+=gardeExchangeCard();
+ h+=echCard()+gardeExchangeCard();
  mois.forEach(m=>{const L=M[m].sort((u,v)=>u.x.day-v.x.day||(u.K<v.K?1:-1));const g=L.filter(e=>e.K==="Maternité").length,a=L.length-g;
   h+=`<div class="card"><h2>${MOISL[m]} <span style="font-weight:400;text-transform:none;letter-spacing:0">· ${g} garde${g>1?"s":""} · ${a} astreinte${a>1?"s":""}</span></h2>`+L.map(e=>{const passe=dOf(e.x)<t0;
    return `<button class="grow" data-gw="${e.wi}" data-gd="${e.d}" style="${passe?"opacity:.5":""}"><span><b>${DNL[e.d]} ${e.x.day}</b>${e.quand}${e.fer?' <em class="gtag">férié</em>':(e.we?' <em class="gtag">week-end</em>':"")}</span><span class="chip ${e.K==="Maternité"?"t-mat":"t-ast"}">${e.K==="Maternité"?"Garde maternité":"Astreinte"}</span></button>`;}).join("")+`</div>`;});
@@ -2389,7 +2404,7 @@ function bindYear(){const t=document.getElementById("yT"),m=document.getElementB
  const ye=document.getElementById("yE");if(ye)ye.onclick=()=>{S.ym="ech";render();};
  const yg=document.getElementById("yG");if(yg)yg.onclick=()=>{S.ym="gar";render();};
  document.querySelectorAll("[data-gw]").forEach(b=>b.onclick=()=>{S.w=+b.dataset.gw;S.d=+b.dataset.gd;S.view="me";render();window.scrollTo(0,0);});
- [["gxWho","gxWho"],["gxG","gxG"],["gxT","gxT"]].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(k==="gxWho"){S.gxWho=e.value;S.gxG="";S.gxT="";}else{S[k]=e.value;if(k==="gxG")S.gxT="";}render();};});
+ [["gxG","gxG"],["gxT","gxT"]].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(k==="gxWho"){S.gxWho=e.value;S.gxG="";S.gxT="";}else{S[k]=e.value;if(k==="gxG")S.gxT="";}render();};});
  [["exWho","exWho"],["exG","exG"],["exT","exT"]].forEach(([id,k])=>{const e=document.getElementById(id);if(e)e.onchange=()=>{if(k==="exWho"){S.exWho=e.value;S.exG=0;S.exT=0;}else S[k]=+e.value;render();};});
  bindMe();
  document.querySelectorAll("[data-wn]").forEach(b=>b.onclick=()=>{const n=+b.dataset.wn;const i=WEEKS.findIndex(w=>w.num===n);
@@ -2442,6 +2457,9 @@ traiterRemote=function(row,st,cb){api({action:"traiter",pin:window.PIN,row,statu
 agendaRemote=function(nom,cb){api({action:"agenda",pin:window.PIN,nom}).then(r=>cb(r,false)).catch(()=>cb(null,false));};
 agendaGoogleRemote=function(m,cb){api({action:"agendagoogle",pin:window.PIN,nom:S.me,email:m}).then(r=>cb(r)).catch(()=>cb(null));};
 manqueRemote=function(o,cb){api(Object.assign({action:"manque",pin:window.PIN},o)).then(r=>cb(r,false)).catch(()=>cb(null,false));};
+echListRemote=function(cb){api({action:"echanges",pin:window.PIN}).then(r=>cb(r,false)).catch(()=>cb(null,false));};
+echProposerRemote=function(o,cb){api(Object.assign({action:"echproposer",pin:window.PIN},o)).then(r=>cb(r,false)).catch(()=>cb(null,false));};
+echRepondreRemote=function(o,cb){api(Object.assign({action:"echrepondre",pin:window.PIN},o)).then(r=>cb(r,false)).catch(()=>cb(null,false));};
 pointerRemote=function(o,cb){api(Object.assign({action:"pointer",pin:window.PIN,nom:S.me},o)).then(r=>cb(r,false)).catch(()=>cb(null,false));};
 qrRemote=function(cb){api({action:"qr",pin:window.PIN,nom:S.me}).then(r=>cb(r,false)).catch(()=>cb(null,false));};
 posRemote=function(lat,lon,cb){api({action:"posclinique",pin:window.PIN,nom:S.me,lat,lon}).then(r=>cb(r,false)).catch(()=>cb(null,false));};
