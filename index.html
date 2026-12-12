@@ -2304,6 +2304,12 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest(".gxpick");if(!b)return;S.gxT=b.dataset.v;render();const c=document.querySelector(".echp");if(c)c.scrollIntoView({block:"center"});});
 function echBanner(){const n=ECH.filter(e=>e.a===S.me&&e.statut==="En attente").length;return n&&!S.apercuDe?`<button class="agb" id="echGo" style="margin:10px 0 0;background:#1b4f8f">${n} demande${n>1?"s":""} d'échange de garde à traiter →</button>`:"";}
 document.addEventListener("click",e=>{if(e.target.closest&&e.target.closest("#echGo")){S.view="year";S.ym="gar";render();window.scrollTo(0,0);}});
+// Qui est de garde et d'astreinte la semaine de la permanence que je veux donner (touchez un nom pour prendre la sienne en retour).
+function semainePermCard(G,who){const w=WEEKS[G.wi];const U=ASSOC.flatMap(o=>permUnits(o).filter(u=>u.wi===G.wi));
+ const cell=(d,K)=>{const L=U.filter(u=>u.K===K&&u.days.includes(d));if(!L.length)return'<span style="color:#adb5bd">—</span>';
+  return L.map(u=>u.nom===who?`<b style="${u.key===G.key?"background:#ffe066;border-radius:6px;padding:1px 5px":""}">${disp(u.nom)}</b>`:(u.past?disp(u.nom):`<button class="gxpick" data-v="${String(u.nom+"#"+u.key).replace(/"/g,"&quot;")}" style="border:0;background:none;padding:0;font:inherit;color:#1b4f8f;text-decoration:underline">${disp(u.nom)}</button>`)).join(", ");};
+ const rows=w.days.map((x,d)=>x?`<tr style="${G.days.includes(d)?"background:#fff9db":""}"><th style="text-align:left;white-space:nowrap">${DN[d]} ${x.day}${jourFerie(x)?" <small>(férié)</small>":""}</th><td>${cell(d,"Maternité")}</td><td>${cell(d,"Astreinte")}</td></tr>`:"").join("");
+ return `<div class="ym">Gardes et astreintes de la semaine ${w.num}</div><table class="cpt" style="text-align:left"><tr><th></th><th style="text-align:left">Garde maternité</th><th style="text-align:left">Astreinte</th></tr>${rows}</table><div class="note" style="margin:6px 0 0">En jaune : ce que vous donnez. Touchez un nom pour prendre sa garde ou son astreinte en retour.</div>`;}
 function gardeExchangeCard(){if(S.apercuDe)return"";const who=S.me;const mine=permUnits(who).filter(u=>!u.past);
  const G=mine.find(u=>u.key===S.gxG)||null;
  const autres=G?ASSOC.filter(o=>o!==who).flatMap(o=>permUnits(o).filter(u=>!u.past)):[];const T=G?autres.find(u=>u.nom+"#"+u.key===S.gxT)||null:null;
@@ -2313,6 +2319,7 @@ function gardeExchangeCard(){if(S.apercuDe)return"";const who=S.me;const mine=pe
   <label class="note">Je donne</label><select id="gxG" class="exsel"><option value="">— choisir —</option>${mine.map(u=>`<option value="${u.key}" ${G&&u.key===G.key?"selected":""}>${u.label}</option>`).join("")}</select>
   <label class="note">Je prends en retour — facultatif</label><select id="gxT" class="exsel" ${G?"":"disabled"}><option value="">— rien / à voir —</option>${autres.map(u=>`<option value="${u.nom}#${u.key}" ${T&&T.nom===u.nom&&T.key===u.key?"selected":""}>${u.label} · ${disp(u.nom)}</option>`).join("")}</select>`;
  if(!mine.length)h+=`<div class="note">Aucune garde ni astreinte à venir dans les mois planifiés.</div>`;
+ if(G)h+=semainePermCard(G,who);
  if(G&&T){const a=permCanTake(T.nom,G,T),b=permCanTake(who,T,G);const av=[a[0]?a[1]&&disp(T.nom)+" — "+a[1]:disp(T.nom)+" : "+a[1],b[0]?b[1]&&"Vous — "+b[1]:"Vous : "+b[1]].filter(Boolean);
   h+=`<div class="ym">Votre demande</div><div class="dsp ${a[0]&&b[0]?"ok":"warn"}" style="display:block"><div>${disp(T.nom)} prend « ${G.label} », vous prenez « ${T.label} ».${av.length?`<br><span class="note" style="margin:0">${a[0]&&b[0]?"":"À savoir : "}${av.join(" · ")}</span>`:""}</div><button class="agb echp" style="margin:10px 0 0" data-o="${esc(T.nom)}" data-gl="${esc(G.label)}" data-gd2="${uDates(G)}" data-tl="${esc(T.label)}" data-td="${uDates(T)}">Proposer cet échange à ${disp(T.nom)}</button></div>`;}
  else if(G){const L=ASSOC.filter(o=>o!==who).map(o=>[o,permCanTake(o,G,null)]).sort((u,v)=>(v[1][0]-u[1][0])||disp(u[0]).localeCompare(disp(v[0]),"fr"));
