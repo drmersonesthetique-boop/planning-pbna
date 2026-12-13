@@ -1935,11 +1935,11 @@ function weekGridHtml(w){const P=Object.values(w.people).filter(p=>!isRemplRow(p
 function showWeekGrid(){const w=WKCUR;if(!w)return;const o=document.createElement("div");o.id="wksheet";
  o.innerHTML=`<div class="wkbar"><b>Vue hebdomadaire de l'équipe</b><button id="wkClose">Fermer</button></div><div class="wkwrap">${weekGridHtml(w)}</div><div class="note" style="margin:10px 4px">Même présentation que le tableau Google Sheets. Faites glisser vers la droite pour voir la fin de la semaine, ou tournez le téléphone. Contour violet : changement.</div>`;
  document.body.appendChild(o);o.querySelector("#wkClose").onclick=()=>o.remove();}
-document.addEventListener("click",e=>{if(e.target&&e.target.id==="wkGrid")showWeekGrid();});
+document.addEventListener("click",e=>{if(e.target&&(e.target.id==="wkGrid"||e.target.id==="wkGrid2"))showWeekGrid();});
 function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  const am=p=>p.cells[2*d],pm=p=>p.cells[2*d+1];
  const has=(p,k)=>[am(p),pm(p)].some(v=>kind(v)&&kind(v)[0]===k);
- let h=besoinCard(w)+soinsBanner(w)+renfortNote(w,d);
+ WKCUR=w;let h=`<button class="wkbtn" id="wkGrid">▦ Vue hebdomadaire de l'équipe (tableau)</button>`+besoinCard(w)+soinsBanner(w)+renfortNote(w,d);
  h+=`<div class="card"><h2>${DNL[d]} ${x.day} ${MN[x.month]}</h2>`;
  const perm=gardes(w,d);
  h+= perm.length?perm.map(([p,t,c,s])=>`<div class="row"><div class="who">${who(p,d,w)}${s?`<small>${s}</small>`:""}</div><span class="tag ${c}">${t}</span></div>`).join(""):'<div class="note">Aucune garde ni astreinte saisie</div>';
@@ -1960,7 +1960,7 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  const off=P.filter(p=>ASSOC.includes(p.name)&&(kind(am(p))||[])[0]==="OFF");
  const abs=P.filter(p=>ASSOC.includes(p.name)&&!am(p)&&!pm(p));
  h+=`<div class="card"><h2>Repos / absents</h2>${off.length?`<div class="note" style="margin:0 0 4px">OFF</div><div class="chips">${off.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")}</div>`:""}<div class="note" style="margin:10px 0 4px">Absents ou non planifiés</div><div class="chips">${abs.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")||"—"}</div></div>`;
- WKCUR=w;h+=`<button class="wkbtn" id="wkGrid">▦ Vue hebdomadaire de l'équipe (tableau)</button>`;
+ h+=`<button class="wkbtn" id="wkGrid2">▦ Vue hebdomadaire de l'équipe (tableau)</button>`;
  const notes=P.filter(p=>p.note&&String(p.note).trim()&&!isRemplRow(p.name));
  const reps=P.filter(p=>isRemplRow(p.name)&&(am(p)||pm(p)));
  if(reps.length)h+=`<div class="card"><h2>Remplaçants du jour</h2>${reps.map(p=>`<div class="row"><div class="who">${who(p,d,w).replace(' (rempl.)','')}</div><div class="note" style="margin:0">${[kind(am(p)),kind(pm(p))].filter(Boolean).map(k=>k[0]).filter((v,i,a)=>a.indexOf(v)===i).join(' / ')}</div></div>`).join('')}</div>`;
