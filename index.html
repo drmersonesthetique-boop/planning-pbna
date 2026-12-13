@@ -62,7 +62,7 @@ select{width:100%;font-size:16px;padding:10px 12px;border-radius:12px;border:1px
 .mg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .mc{position:relative;border:1px solid var(--line);background:#fff;border-radius:10px;padding:4px 2px;display:flex;flex-direction:column;gap:3px;align-items:stretch;font:inherit;color:inherit}
 .mc span{font-size:10.5px;color:var(--mut);text-align:center;white-space:nowrap}
-.mc i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:6px;padding:4px 0;text-align:center;white-space:nowrap;overflow:hidden}
+.chgm{color:#7048e8;font-weight:700}.wc.chgw,.agrid2 td.chgw{box-shadow:inset 0 0 0 2px #9775fa}.mc i.chg{box-shadow:inset 0 0 0 2px #9775fa}.mc i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:6px;padding:4px 0;text-align:center;white-space:nowrap;overflow:hidden}
 .mc em{position:absolute;top:1px;right:3px;font-style:normal;font-size:8px;color:#d97706}
 .mc.sel{border:2px solid var(--g);padding:3px 1px}.mc.tod span{color:var(--g);font-weight:800}.mc.off{opacity:.4;text-align:center}
 .big .bb{border-radius:14px;padding:14px 16px;margin:8px 0;font-size:22px;font-weight:750}
@@ -1780,9 +1780,9 @@ let WEEKS=[],ANNUEL=[],REU=[];
 const SHORT={"Maternité":"Garde","Astreinte":"Ast.","Pédiatrie":"Péd.","Capnova 3":"C3","Capnova 4":"C4","Vasculaire":"Vasc.","Soins":"Soins","Consultation":"Cs","cs":"cs","TCS":"TCS","OFF":"OFF","Férié":"Férié","Bloc":"Bloc"};
 function loadData(input){
  const byMonth=input&&input.months?input.months:input;
- ANNUEL=(input&&input.annuel)||[];parseIade((input&&input.iade)||[]);parseSalles(input&&input.salles,input&&input.listeSalles);CAPS={"Capnova 3":(input&&input.sallesC3)||[],"Capnova 4":(input&&input.sallesC4)||[]};MSG=(input&&input.messages)||[];parseDem(input&&input.demandes);REU=parseReu((input&&input.reunions)||[]);
+ ANNUEL=(input&&input.annuel)||[];ANNCH=((input&&input.changes)||{}).Annuel||{};parseIade((input&&input.iade)||[]);parseSalles(input&&input.salles,input&&input.listeSalles);CAPS={"Capnova 3":(input&&input.sallesC3)||[],"Capnova 4":(input&&input.sallesC4)||[]};MSG=(input&&input.messages)||[];parseDem(input&&input.demandes);REU=parseReu((input&&input.reunions)||[]);
  const map={};
- MONTHS.forEach((m,mi)=>{const rows=byMonth[m];if(!rows)return;
+ MONTHS.forEach((m,mi)=>{const rows=byMonth[m];if(!rows)return;const CHM=((input&&input.changes)||{})[m]||{};
   for(let i=0;i<rows.length;i++){const r=rows[i]||[];
    if((r[0]||"").toString().toLowerCase()!=="semaine")continue;
    const dr=rows[i+1]||[];const num=(dr[0]||"").toString();if(!num)continue;
@@ -1794,7 +1794,8 @@ function loadData(input){
     if(name.startsWith("IADE"))continue;
     const per=w.people[name]||(w.people[name]={name,note:"",cells:Array(14).fill("")});
     if(p[2])per.note=p[2];if(p[3]&&/\d\s+\d/.test(String(p[3])))per.extra=String(p[3]);
-    for(let d=0;d<7;d++){if(!dr[4+2*d])continue;per.cells[2*d]=p[4+2*d]||per.cells[2*d];per.cells[2*d+1]=p[5+2*d]||per.cells[2*d+1];}
+    for(let d=0;d<7;d++){if(!dr[4+2*d])continue;per.cells[2*d]=p[4+2*d]||per.cells[2*d];per.cells[2*d+1]=p[5+2*d]||per.cells[2*d+1];
+     const c1=CHM[j+"_"+(4+2*d)],c2=CHM[j+"_"+(5+2*d)];if(c1||c2){per.chg=per.chg||{};if(c1)per.chg[2*d]=c1;if(c2)per.chg[2*d+1]=c2;}}
    }}});
  WEEKS=Object.values(map).filter(w=>w.days.some(Boolean)).sort((a,b)=>{const k=w=>{const f=w.days.find(Boolean);return f.month*40+f.day+(w.num===53?-100:0)};return k(a)-k(b)});
  goToday();
@@ -1883,7 +1884,13 @@ function repInfo(p){let note=String(p.note||"").trim();if(!note)return null;
  if(!name)return null;name=name.charAt(0).toUpperCase()+name.slice(1);
  const all=/semaine/i.test(note);const nums=(note+" "+(p.extra||"")).match(/\d+/g);
  return {name,all:all||!nums,days:(nums||[]).map(Number)};}
-function who(p,d,w){const r=repInfo(p);const x=w.days[d];
+let ANNCH={};
+// Changement récent sur une case (échange, cs ajoutée, renfort, demande validée, note « Changement : … » d'un valideur) : repère ✎ et teinte violette.
+function chgOf(p,d){return p&&p.chg?[p.chg[2*d],p.chg[2*d+1]].filter(Boolean):[];}
+function who(p,d,w){const m=chgOf(p,d).length?' <span class="chgm">✎</span>':"";return whoTxt(p,d,w)+m;}
+function chgCard(w,d){const L=Object.values(w.people).filter(p=>chgOf(p,d).length);if(!L.length)return"";
+ return `<div class="card"><h2>Changements ce jour <span class="chgm">✎</span></h2>${L.map(p=>`<div class="dsp" style="background:#f3f0ff;display:block"><b>${disp(p.name)}</b>${[0,1].map(h=>p.chg[2*d+h]?`<div class="note" style="margin:2px 0 0">${h?"Après-midi":"Matin"} : ${String(p.chg[2*d+h]).replace(/</g,"&lt;")}</div>`:"").join("")}</div>`).join("")}</div>`;}
+function whoTxt(p,d,w){const r=repInfo(p);const x=w.days[d];
  if(isRemplRow(p.name))return (r?r.name:"Remplaçant")+" (rempl.)";
  if(r&&x&&!r.all&&r.days.includes(x.day))return r.name+" (rempl. "+disp(p.name)+")";
  return disp(p.name);}
@@ -1925,6 +1932,7 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  h+=`</div>`;
  h+=reuCard(dayReu(x,""),"Réunions du jour");
  h+=demCard(x,"Demandes du jour (obligations, remplacements)");
+ h+=chgCard(w,d);
  const posts=[["Pédiatrie","t-ped"],["Capnova 3","t-c3"],["Capnova 4","t-c4"],["Vasculaire","t-vas"],["Soins","t-soi"]];
  let ph="";posts.forEach(([k,c])=>{const ps=P.filter(p=>has(p,k));if(ps.length)ph+=`<div class="row"><span class="tag ${c}">${k}</span><div class="who" style="text-align:right">${ps.map(p=>who(p,d,w)+(salleOf(p.name,x)&&salleTxt(salleOf(p.name,x))?` <b class="sal">${salleTxt(salleOf(p.name,x))}</b>`:"")).join("<br>")}</div></div>`;});
  if(ph)h+=`<div class="card"><h2>Postes</h2>${ph}</div>`;
@@ -2065,7 +2073,7 @@ function meView(w){
   const a=p?kind(p.cells[2*d]):null,b=p?kind(p.cells[2*d+1]):null;
   const today=sameDay(dOf(x),t);
   const r=dayReu(x,S.me).length;
-  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:"t-none"}">${a?SHORT[a[0]]||a[0]:"·"}</i><i class="${b?b[1]:"t-none"}">${b?SHORT[b[0]]||b[0]:"·"}</i>${r?'<em>●</em>':""}</button>`;});
+  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:"t-none"} ${p&&p.chg&&p.chg[2*d]?"chg":""}">${a?SHORT[a[0]]||a[0]:"·"}</i><i class="${b?b[1]:"t-none"} ${p&&p.chg&&p.chg[2*d+1]?"chg":""}">${b?SHORT[b[0]]||b[0]:"·"}</i>${r?'<em>●</em>':""}</button>`;});
  h+=`</div></div>`;
  // grande vue jour
  const x=w.days[S.d];const a=p?kind(p.cells[2*S.d]):null,b=p?kind(p.cells[2*S.d+1]):null;
@@ -2073,6 +2081,7 @@ function meView(w){
  h+=`<div class="card big"><h2>${isT?"Aujourd'hui · ":""}${DNL[S.d]} ${x.day} ${MN[x.month]}</h2>`;
  if(a&&b&&a[0]===b[0])h+=`<div class="bb ${a[1]}"><small>Journée</small>${a[0]}</div>`;
  else h+=`<div class="bb ${a?a[1]:"t-none"}"><small>Matin</small>${a?a[0]:"Rien de prévu"}</div><div class="bb ${b?b[1]:"t-none"}"><small>Après-midi</small>${b?b[0]:"Rien de prévu"}</div>`;
+ if(p&&chgOf(p,S.d).length)h+=`<div class="dsp" style="background:#f3f0ff;display:block"><b><span class="chgm">✎</span> Modifié</b>${[0,1].map(q=>p.chg[2*S.d+q]?`<div class="note" style="margin:2px 0 0">${q?"Après-midi":"Matin"} : ${String(p.chg[2*S.d+q]).replace(/</g,"&lt;")}</div>`:"").join("")}</div>`;
  const workK=[a,b].filter(Boolean).map(k=>k[0]).filter(k=>!["OFF","Férié","Consultation","cs"].includes(k));const ck=capPost(S.me,w,S.d);if(ck)h+=capForm(ck,w,S.d);else if(workK.length){h+=salleForm(x);const kk=[a,b].filter(Boolean).map(z=>z[0]).find(z=>["Vasculaire","Bloc","Soins"].includes(z));if(kk)h+=iadeLine(kk,w,S.d);}
  const s=soinsOf(w);if(s.some(q=>q.name===S.me))h+=`<div class="note"><span class="tag t-soi">Soins</span> Vous êtes aux soins cette semaine</div>`;
  const rp=p?repInfo(p):null;if(rp&&(rp.all||rp.days.includes(x.day)))h+=`<div class="note"><span class="tag t-cs">Remplacé</span> par ${rp.name} ce jour</div>`;
@@ -2369,7 +2378,7 @@ function yearView(){const A=annuel();
   }
   h+=`<div class="note">Indicatif, d'après l'onglet Annuel : l'échange reste à valider avec les intéressés.</div></div>`;
   // grille annuelle de tous
-  h+=`<div class="card"><h2>Planning annuel de tous</h2><div class="note" style="margin:0 0 6px">■ travaillée · □ libre — semaines en lignes, médecins en colonnes</div><div class="tscroll"><table class="agrid2"><tr><th></th>${ASSOC.map(nm=>`<th class="vn ${nm===who?"mine":""}"><span>${disp(nm)}</span></th>`).join("")}<th class="vn"><span>Prés.</span></th></tr>${Array.from({length:52},(_,i)=>i+1).map(n=>{const hl=(n===give||n===take);let c=0;const tds=ASSOC.map(nm=>{const w=W(nm,n);if(w)c++;return `<td class="${w?"w":"f"} ${nm===who?"mycol":""}"></td>`;}).join("");return `<tr class="${hl?"hl":""} ${n===curN?"cur":""}"><th>S${n} <small>${wkMonday(n).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})}</small></th>${tds}<td class="nb">${c}</td></tr>`;}).join("")}</table></div></div>`;
+  h+=`<div class="card"><h2>Planning annuel de tous</h2><div class="note" style="margin:0 0 6px">■ travaillée · □ libre — semaines en lignes, médecins en colonnes · cadre violet : semaine modifiée</div><div class="tscroll"><table class="agrid2"><tr><th></th>${ASSOC.map(nm=>`<th class="vn ${nm===who?"mine":""}"><span>${disp(nm)}</span></th>`).join("")}<th class="vn"><span>Prés.</span></th></tr>${Array.from({length:52},(_,i)=>i+1).map(n=>{const hl=(n===give||n===take);let c=0;const tds=ASSOC.map(nm=>{const w=W(nm,n);if(w)c++;return `<td class="${w?"w":"f"} ${nm===who?"mycol":""} ${ANNCH[n+"_"+cols[ASSOC.indexOf(nm)]]?"chgw":""}"></td>`;}).join("");return `<tr class="${hl?"hl":""} ${n===curN?"cur":""}"><th>S${n} <small>${wkMonday(n).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})}</small></th>${tds}<td class="nb">${c}</td></tr>`;}).join("")}</table></div></div>`;
   return h;}
  if(S.ym==="team"){
   const cols=ASSOC.map(n=>A.head.indexOf(n));
@@ -2379,7 +2388,7 @@ function yearView(){const A=annuel();
    if(mo!==lastM){h+=`<div class="ym">${["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"][mo]}</div>`;lastM=mo;}
    const pres=[],abs=[];ASSOC.forEach((nm,i)=>{const v=String(r[cols[i]]||"").trim();(v==="1"||v.toLowerCase()==="d"?pres:abs).push(nm);});
    const vac=pres.length<=10;
-   h+=`<button class="yr ${n===curN?"cur":""}" data-wn="${n}"><span class="yn">S${n}<small>${wkLabel(n)}</small></span><span class="yb"><span class="bar"><i style="width:${Math.round(pres.length/ASSOC.length*100)}%"></i></span><small>${abs.length?"Absents : "+abs.map(disp).join(", "):"Tout le monde"}</small></span><span class="yc ${vac?"vac":""}">${pres.length}${vac?"<small>vac.</small>":""}</span></button>`;}
+   h+=`<button class="yr ${n===curN?"cur":""}" data-wn="${n}"><span class="yn">S${n}<small>${wkLabel(n)}</small></span><span class="yb"><span class="bar"><i style="width:${Math.round(pres.length/ASSOC.length*100)}%"></i></span><small>${abs.length?"Absents : "+abs.map(disp).join(", "):"Tout le monde"}${ASSOC.some((nm,i)=>ANNCH[n+"_"+cols[i]])?' · <span class="chgm">✎ modifiée : '+ASSOC.filter((nm,i)=>ANNCH[n+"_"+cols[i]]).map(disp).join(", ")+'</span>':""}</small></span><span class="yc ${vac?"vac":""}">${pres.length}${vac?"<small>vac.</small>":""}</span></button>`;}
   return h+`</div>`;}
  // mes semaines
  if(!S.me)return h+`<div class="card"><h2>Mes semaines</h2>${nameSel()}</div>`;
@@ -2404,8 +2413,9 @@ function yearView(){const A=annuel();
  const row=(lab,o,cls)=>`<tr class="${cls||""}"><th>${lab}</th>${COLS.map(([k])=>`<td>${o[k]||"·"}</td>`).join("")}</tr>`;
  const cptHtml=`<div class="card"><h2>Mes comptes par mois</h2><div class="tscroll"><table class="cpt"><tr><th></th>${COLS.map(([,l])=>`<th>${l}</th>`).join("")}</tr>${ms.map(m=>row(MN[m],byM[m])).join("")}${ms.length>1?row("Total",tot,"tot"):""}</table></div><div class="note">Mois déjà planifiés uniquement (${ms.map(m=>MN[m]).join(", ")||"aucun"}). Gardes et astreintes : lundi→jeudi = 1 par jour ; un week-end (ven.→dim.) = 1 ; un jour férié = 1 (colonne WE/fér.). Postes en jours ; consultations et bloc général en demi-journées. Les totaux officiels restent ceux de l'onglet Annuel.</div></div>`;
  h+=`<div class="card"><h2>${disp(S.me)} · 2027</h2><div class="stats"><div><b>${nw}</b>travaillées</div><div><b>${nn}</b>non travaillées</div>${nd?`<div><b>${nd}</b>« d »</div>`:""}</div>`;
- h+=`<div class="wgrid">${cells.map(([n,c])=>`<button class="wc ${c} ${n===curN?"cur":""}" data-wn="${n}" title="${wkLabel(n)}">${n}</button>`).join("")}</div>`;
- h+=`<div class="leg"><span class="wc w"></span>travaillée <span class="wc n"></span>non travaillée ${nd?'<span class="wc d"></span>« d »':""}</div></div>`;
+ const mesCh=cells.filter(([n])=>ANNCH[n+"_"+ci]);
+ h+=`<div class="wgrid">${cells.map(([n,c])=>`<button class="wc ${c} ${n===curN?"cur":""} ${ANNCH[n+"_"+ci]?"chgw":""}" data-wn="${n}" title="${wkLabel(n)}">${n}</button>`).join("")}</div>`;
+ h+=`<div class="leg"><span class="wc w"></span>travaillée <span class="wc n"></span>non travaillée ${nd?'<span class="wc d"></span>« d »':""}${mesCh.length?' <span class="wc n chgw"></span>semaine modifiée':""}</div>${mesCh.map(([n])=>`<div class="dsp" style="background:#f3f0ff;display:block;margin-top:6px"><b><span class="chgm">✎</span> S${n}</b><div class="note" style="margin:2px 0 0">${String(ANNCH[n+"_"+ci]).replace(/</g,"&lt;")}</div></div>`).join("")}</div>`;
  h+=cptHtml;
  return h;}
 function bindYear(){const t=document.getElementById("yT"),m=document.getElementById("yM");
