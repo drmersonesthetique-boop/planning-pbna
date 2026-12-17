@@ -1772,12 +1772,14 @@ function kind(v){v=(v||"").toLowerCase().trim();
  if(v==="cs")return["cs","t-cs"];
  if(v.startsWith("consult"))return["Consultation","t-cons"];
  if(v==="tcs")return["TCS","t-tcs"];
- if(v==="off")return["OFF","t-off"];
+ if(v==="off"||/^off\s/.test(v))return["OFF","t-off"];
  if(v.startsWith("ferie")||v.startsWith("férié"))return["Férié","t-fer"];
  if(v.startsWith("bloc"))return["Bloc","t-bloc"];
  return[v.charAt(0).toUpperCase()+v.slice(1),"t-bloc"];}
 // --- parse months into weeks ---
 let WEEKS=[],ANNUEL=[],REU=[];
+function offPar(v){const s=String(v||"").trim();return /^off\s+\S/i.test(s)?s.slice(3).trim().replace(/</g,"&lt;"):"";}
+function labC(k,v){return (k[0]==="OFF"&&offPar(v))||SHORT[k[0]]||k[0];}
 const SHORT={"Maternité":"Garde","Astreinte":"Ast.","Pédiatrie":"Péd.","Capnova 3":"C3","Capnova 4":"C4","Vasculaire":"Vasc.","Soins":"Soins","Consultation":"Cs","cs":"cs","TCS":"TCS","OFF":"OFF","Férié":"Férié","Bloc":"Bloc"};
 function loadData(input){
  const byMonth=input&&input.months?input.months:input;
@@ -1912,7 +1914,7 @@ function besoinCard(w){if(!w||!w.manque)return"";const moi=S.me,doc=ASSOC.includ
    const quand=`${DNL[d]} ${x.day} ${MN[x.month]} · ${m?"après-midi":"matin"}`;const key=("0"+x.day).slice(-2)+"/"+("0"+(x.month+1)).slice(-2)+"/2027";
    const ligne=(type,n)=>{let act="";
     if(S.apercuDe)act="";
-    else if(type==="MAR"&&doc){const p=w.people[moi];const c=p?String(p.cells[2*d+m]||"").trim():"";act=(c&&c.toUpperCase()!=="OFF")?`<span class="note" style="margin:0">vous travaillez déjà (${c})</span>`:`<button class="bsgo" data-k="${key}" data-m="${m}">Je viens</button>`;}
+    else if(type==="MAR"&&doc){const p=w.people[moi];const c=p?String(p.cells[2*d+m]||"").trim():"";act=(c&&!/^off(\s|$)/i.test(c))?`<span class="note" style="margin:0">vous travaillez déjà (${c})</span>`:`<button class="bsgo" data-k="${key}" data-m="${m}">Je viens</button>`;}
     else if(type==="IADE"&&ia)act=`<button class="bsgo" data-k="${key}" data-m="${m}">Je viens</button>`;
     if(!act&&!val&&!((type==="MAR"&&doc)||(type==="IADE"&&ia)))return"";
     return `<div class="dsp bad"><span><b>Il manque ${n} ${type}</b>${b.lieu?" · "+b.lieu:""}<br>${quand}${type==="MAR"?`<br><span style="font-size:12px">Vous venez en consultation ; le médecin qui a le plus de consultations passe sur le poste manquant.</span>`:""}</span>${act}</div>`;};
@@ -1929,14 +1931,14 @@ let WKCUR=null;
 function weekGridHtml(w){const P=Object.values(w.people).filter(p=>!isRemplRow(p.name)||p.cells.some(Boolean));const ds=[];w.days.forEach((x,d)=>{if(x)ds.push(d);});
  const cell=(p,d,h)=>{const v=p.cells[2*d+h];const k=kind(v);const c=p.chg&&p.chg[2*d+h];const b=h?"":" wkd";
   if(!k)return `<td class="t-none${b}">${v?String(v).replace(/</g,"&lt;").slice(0,6):""}</td>`;
-  const so=salleOf(p.name,w.days[d]);const sv=so?(h?so.pm:so.am):"";return `<td class="${k[1]}${b}${c?" wkc":""}">${SHORT[k[0]]||k[0]}${sv?`<small class="wks">${String(sv).replace(/</g,"&lt;")}</small>`:""}</td>`;};
+  const so=salleOf(p.name,w.days[d]);const sv=so?(h?so.pm:so.am):"";return `<td class="${k[1]}${b}${c?" wkc":""}">${labC(k,v)}${sv?`<small class="wks">${String(sv).replace(/</g,"&lt;")}</small>`:""}</td>`;};
  let h=`<table class="wkt"><thead><tr><th class="wkn" rowspan="2">Semaine ${w.num||""}</th>${ds.map(d=>`<th colspan="2" class="wkd${jourFerie(w.days[d])?" wkf":""}">${DN[d]} ${w.days[d].day}</th>`).join("")}</tr><tr>${ds.map(()=>`<th class="wkd">M</th><th>AM</th>`).join("")}</tr></thead><tbody>`;
  P.forEach(p=>{const r=repInfo(p);const nm=isRemplRow(p.name)?((r?r.name:"Remplaçant")+" (R)"):disp(p.name);
   h+=`<tr${p.name===S.me?' class="wkme"':""}><th class="wkn">${nm}${!isRemplRow(p.name)&&r?`<small>${r.name}</small>`:""}</th>${ds.map(d=>cell(p,d,0)+cell(p,d,1)).join("")}</tr>`;});
  if(w.manque&&w.manque.some(Boolean))h+=`<tr><th class="wkn" style="color:#b3261e">Manque</th>${ds.map(d=>[0,1].map(m=>{const b=besoinDe(w.manque[2*d+m]);const t=[b.mar?b.mar+" MAR":"",b.iade?b.iade+" IADE":""].filter(Boolean).join(" ");return `<td class="${m?"":"wkd"}" style="${t?"background:#fde2e1;color:#b3261e":""}">${t}</td>`;}).join("")).join("")}</tr>`;
  return h+`</tbody></table>`;}
 function showWeekGrid(){const w=WKCUR;if(!w)return;const o=document.createElement("div");o.id="wksheet";
- o.innerHTML=`<div class="wkbar"><b>Vue hebdomadaire de l'équipe</b><button id="wkClose">Fermer</button></div><div class="wkwrap">${weekGridHtml(w)}</div><div class="note" style="margin:10px 4px">Même présentation que le tableau Google Sheets. Faites glisser vers la droite pour voir la fin de la semaine, ou tournez le téléphone. Contour violet : changement.</div>`;
+ o.innerHTML=`<div class="wkbar"><b>Vue hebdomadaire de l'équipe</b><button id="wkClose">Fermer</button></div><div class="wkwrap">${weekGridHtml(w)}</div><div class="note" style="margin:10px 4px">Même présentation que le tableau Google Sheets. Faites glisser vers la droite pour voir la fin de la semaine, ou tournez le téléphone. Contour violet : changement. Initiales dans une case grise : le médecin ne travaille pas, il est remplacé par ce collègue.</div>`;
  document.body.appendChild(o);o.querySelector("#wkClose").onclick=()=>o.remove();}
 document.addEventListener("click",e=>{if(e.target&&(e.target.id==="wkGrid"||e.target.id==="wkGrid2"))showWeekGrid();});
 let CPTM=-1;
@@ -1946,7 +1948,7 @@ function teamCounts(){const FER=["0-1","2-29","4-1","4-6","4-8","4-17","6-14","7
  ASSOC.forEach(nm=>{R[nm]={};});
  WEEKS.forEach(w0=>{ASSOC.forEach(nm=>{const p=w0.people[nm];if(!p)return;const seen={};const rpI=repInfo(p);for(let d=0;d<7;d++){const dd=w0.days[d];if(!dd)continue;months.add(dd.month);
    const m=R[nm][dd.month]||(R[nm][dd.month]={c:0,cs:0,rc:0,g:0,gw:0,a:0,aw:0,rp:0});
-   if(rpI&&(rpI.all||rpI.days.includes(dd.day))&&[p.cells[2*d],p.cells[2*d+1]].some(v=>v&&!/^off$/i.test(String(v).trim())))m.rp++;
+   if(rpI&&(rpI.all||rpI.days.includes(dd.day))&&[p.cells[2*d],p.cells[2*d+1]].some(v=>v&&!/^off(\s|$)/i.test(String(v).trim())))m.rp++;
    const hk=[kind(p.cells[2*d]),kind(p.cells[2*d+1])].map(k=>k?k[0]:"");
    const G=hk.includes("Maternité"),A=!G&&hk.includes("Astreinte");
    if(d<4&&!isF(dd)){if(G)m.g++;if(A)m.a++;}
@@ -2121,7 +2123,7 @@ function meView(w){
   const a=p?kind(p.cells[2*d]):null,b=p?kind(p.cells[2*d+1]):null;
   const today=sameDay(dOf(x),t);
   const r=dayReu(x,S.me).length;
-  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:"t-none"} ${p&&p.chg&&p.chg[2*d]?"chg":""}">${a?SHORT[a[0]]||a[0]:"·"}</i><i class="${b?b[1]:"t-none"} ${p&&p.chg&&p.chg[2*d+1]?"chg":""}">${b?SHORT[b[0]]||b[0]:"·"}</i>${r?'<em>●</em>':""}</button>`;});
+  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:"t-none"} ${p&&p.chg&&p.chg[2*d]?"chg":""}">${a?labC(a,p.cells[2*d]):"·"}</i><i class="${b?b[1]:"t-none"} ${p&&p.chg&&p.chg[2*d+1]?"chg":""}">${b?labC(b,p.cells[2*d+1]):"·"}</i>${r?'<em>●</em>':""}</button>`;});
  h+=`</div></div>`;
  // grande vue jour
  const x=w.days[S.d];const a=p?kind(p.cells[2*S.d]):null,b=p?kind(p.cells[2*S.d+1]):null;
@@ -2387,7 +2389,7 @@ function gardeExchangeCard(){if(S.apercuDe)return"";const who=S.me;const mine=pe
  return h+`<div class="note" style="margin-top:8px">Aucune règle ne bloque une demande : les remarques sont données à titre d'information. Dès que l'autre médecin accepte, le planning est modifié automatiquement (les journées concernées sont permutées entre vous deux).</div></div>`;}
 // Année › Gardes › changement de jour : un collègue libre me remplace une journée (hors garde et astreinte), retour facultatif. Accord de l'autre = inscription automatique.
 function isPermC(v){const k=(kind(v)||[""])[0];return k==="Maternité"||k==="Astreinte";}
-function isFreeC(v){const t=String(v||"").trim();return !t||t.toUpperCase()==="OFF";}
+function isFreeC(v){const t=String(v||"").trim();return !t||/^off(\s|$)/i.test(t);}
 function jourUnits(nom){const out=[];const t0=new Date();t0.setHours(0,0,0,0);
  WEEKS.forEach((w,wi)=>{const p=w.people[nom];if(!p)return;w.days.forEach((x,d)=>{if(!x||dOf(x)<t0)return;const c=[p.cells[2*d],p.cells[2*d+1]];
    const H=[0,1].filter(h=>!isFreeC(c[h])&&!isPermC(c[h])),P=[0,1].filter(h=>isPermC(c[h]));if(!H.length&&!P.length)return;
