@@ -122,6 +122,29 @@ header{padding-top:8px}
 .t-wait{background:#ffe2c2;color:#9a4a00}.t-ok{background:#d6f0d8;color:#1e6b34}.t-ko{background:#eee;color:#777;text-decoration:line-through}
 .val{border:2px solid #f0a35e}.vrow{border-top:1px solid var(--line);padding:8px 0}.vrow .who{font-weight:600;font-size:14.5px}.vrow .who small{display:block;font-weight:400;color:var(--mut);font-size:12.5px}
 .vb{display:flex;gap:8px;margin-top:6px}.vb button{flex:1;border:0;border-radius:10px;padding:9px;font-weight:700;font-size:14px;font-family:inherit}.vok{background:#2e7d32;color:#fff}.vko{background:#eceff1;color:#455a64}
+
+/* ===== Écran d'ordinateur (largeur >= 1000 px) : tableau de la semaine à gauche, détail du jour à droite ===== */
+@media (min-width:1000px){
+ header{padding-left:max(24px,calc((100vw - 1360px)/2));padding-right:max(24px,calc((100vw - 1360px)/2))}
+ header .wk{max-width:560px;margin:0 auto}header .seg{max-width:560px;margin-left:auto;margin-right:auto}
+ .logo.full{max-width:230px;padding:4px 8px}header{padding-top:8px;padding-bottom:8px}header .seg{margin-top:6px}
+ .days{max-width:1360px;margin:0 auto;justify-content:center;padding:14px 24px 6px}
+ main{max-width:1360px;padding:12px 24px 40px}
+ body[data-view="me"] main{max-width:920px}
+ .dsk{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(340px,1fr);gap:20px;align-items:start}
+ .dskL{position:sticky;top:calc(var(--hh,240px) + 12px);max-height:calc(100vh - var(--hh,240px) - 28px);overflow:auto;background:#fff;border-radius:16px;box-shadow:0 1px 3px rgba(16,33,58,.10);padding:6px}
+ .dskL .wkt{width:100%;font-size:12.5px;table-layout:fixed}
+ .dskL .wkt th,.dskL .wkt td{padding:8px 2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+ .dskL .wkt th.wkn{width:96px;min-width:96px;padding-left:8px}
+ .dskL .wkt thead tr:nth-child(2) th{top:32px}
+ .dskL .wkt thead th[data-d]{cursor:pointer}
+ .dskL .wkt thead th.wksel{background:#1b4f8f;color:#fff}
+ .dskL .dskn{font-size:12px;color:#6b7785;padding:8px 6px 4px}
+ .dskR .wkrow #wkGrid,.dskR .wkrow #wkGrid2{display:none}
+ #wksheet{inset:24px;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+ body.wkopen::before{content:"";position:fixed;inset:0;background:rgba(10,20,40,.45);z-index:98}
+ .mbox{max-width:420px}
+}
 #lock{position:fixed;inset:0;z-index:20;background:var(--g);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center}
 #lock h2{font-size:20px;margin:0 0 6px}#lock p{opacity:.85;margin:0 0 18px;font-size:14px}
 #lock input{font-size:28px;letter-spacing:2px;text-align:center;width:260px;font-size:22px;padding:12px;border-radius:14px;border:0}
@@ -1831,7 +1854,7 @@ const S={w:0,d:0,view:"day",me:"",def:false,ym:"team"};
 try{S.me=localStorage.getItem("planMe")||"";S.def=localStorage.getItem("planDef")==="1";S.gmail=localStorage.getItem("planGmail")||"";}catch(e){}
 function lab(w){const ds=w.days.map((x,i)=>x?{...x,i}:null).filter(Boolean);const a=ds[0],b=ds[ds.length-1];
  return `Semaine ${w.num===53?53:w.num}<small>${a.day} ${MN[a.month]} → ${b.day} ${MN[b.month]} 2027</small>`;}
-function render(){
+let DSKW=null;function render(){try{document.body.dataset.view=S.view;const hd=document.querySelector("header");if(hd)document.documentElement.style.setProperty("--hh",hd.offsetHeight+"px");if(DSKW===null){DSKW=isDesk();addEventListener("resize",()=>{const d=isDesk();if(d!==DSKW){DSKW=d;render();}});}}catch(e){}
  ["vDay","vMe","vYear"].forEach(id=>document.getElementById(id).classList.toggle("on",{vDay:"day",vMe:"me",vYear:"year"}[id]===S.view));
  const days=document.getElementById("days"),wk=document.querySelector(".wk"),main=document.getElementById("main");
  if(S.view==="year"){days.style.display="none";wk.style.display="none";main.innerHTML=yearView();bindYear();return;}
@@ -1842,7 +1865,8 @@ function render(){
  days.style.display=S.view==="day"?"flex":"none";
  days.innerHTML=w.days.map((x,i)=>x?`<button class="${i===S.d?"on":""}" data-d="${i}">${DN[i]}<b>${x.day}</b></button>`:`<button class="off" disabled>${DN[i]}<b>–</b></button>`).join("");
  days.querySelectorAll("button[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
- main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
+ if(S.view==="day"&&isDesk()){WKSEL=S.d;const g=weekGridHtml(w);WKSEL=-1;main.innerHTML=`<div class="dsk"><div class="dskL">${g}<div class="dskn">Cliquez sur un jour pour voir son détail à droite. Contour violet : changement. Case bleu clair vide : repos du lendemain de garde.</div></div><div class="dskR">${dayView(w,S.d)}</div></div>`;}
+ else main.innerHTML=S.view==="day"?dayView(w,S.d):meView(w);
  main.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{S.d=+b.dataset.d;render();});
  bindMe();bindSalle();bindCap();bindIadeSalle();bindDem();bindInst();bindVal();}
 let codeEtatRemote=function(nom,cb){cb({demo:true});},codeSetRemote=function(nom,code,cb){cb({ok:true,jt:"demo"});},codeVerifRemote=codeSetRemote,codeResetRemote=function(nom,cb){cb({ok:true});};
@@ -1929,11 +1953,12 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   else if(typeof refreshRemote==="function")refreshRemote();});});
 const confirmBox=true;
 let WKCUR=null;
+let WKSEL=-1;function isDesk(){try{return matchMedia('(min-width:1000px)').matches}catch(e){return false}}
 function weekGridHtml(w){const P=Object.values(w.people).filter(p=>!isRemplRow(p.name)||p.cells.some(Boolean));const ds=[];w.days.forEach((x,d)=>{if(x)ds.push(d);});
  const cell=(p,d,h)=>{const v=p.cells[2*d+h];const k=kind(v);const c=p.chg&&p.chg[2*d+h];const b=h?"":" wkd";
   if(!k)return `<td class="${reposGarde(w,p,d)?"t-rg":"t-none"}${b}">${v?String(v).replace(/</g,"&lt;").slice(0,6):""}</td>`;
   const so=salleOf(p.name,w.days[d]);const sv=so?(h?so.pm:so.am):"";return `<td class="${k[1]}${b}${c?" wkc":""}">${labC(k,v)}${sv?`<small class="wks">${String(sv).replace(/</g,"&lt;")}</small>`:""}</td>`;};
- let h=`<table class="wkt"><thead><tr><th class="wkn" rowspan="2">Semaine ${w.num||""}</th>${ds.map(d=>`<th colspan="2" class="wkd${jourFerie(w.days[d])?" wkf":""}">${DN[d]} ${w.days[d].day}</th>`).join("")}</tr><tr>${ds.map(()=>`<th class="wkd">M</th><th>AM</th>`).join("")}</tr></thead><tbody>`;
+ let h=`<table class="wkt"><thead><tr><th class="wkn" rowspan="2">Semaine ${w.num||""}</th>${ds.map(d=>`<th colspan="2" data-d="${d}" class="wkd${jourFerie(w.days[d])?" wkf":""}${WKSEL===d?" wksel":""}">${DN[d]} ${w.days[d].day}</th>`).join("")}</tr><tr>${ds.map(()=>`<th class="wkd">M</th><th>AM</th>`).join("")}</tr></thead><tbody>`;
  P.forEach(p=>{const r=repInfo(p);const nm=isRemplRow(p.name)?((r?r.name:"Remplaçant")+" (R)"):disp(p.name);
   h+=`<tr${p.name===S.me?' class="wkme"':""}><th class="wkn">${nm}${!isRemplRow(p.name)&&r?`<small>${r.name}</small>`:""}</th>${ds.map(d=>cell(p,d,0)+cell(p,d,1)).join("")}</tr>`;});
  if(w.manque&&w.manque.some(Boolean))h+=`<tr><th class="wkn" style="color:#b3261e">Manque</th>${ds.map(d=>[0,1].map(m=>{const b=besoinDe(w.manque[2*d+m]);const t=[b.mar?b.mar+" MAR":"",b.iade?b.iade+" IADE":""].filter(Boolean).join(" ");return `<td class="${m?"":"wkd"}" style="${t?"background:#fde2e1;color:#b3261e":""}">${t}</td>`;}).join("")).join("")}</tr>`;
