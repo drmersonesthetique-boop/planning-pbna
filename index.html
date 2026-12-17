@@ -1879,6 +1879,7 @@ function dispI(n){return String(n).replace(/\s+([a-zà-ÿ])\.?$/i,(m,c)=>" "+c.t
 function disp(n){return NAMES[n]||dispI(n);}
 function isRemplRow(n){return /^rempla/i.test(n);}
 function repInfo(p){let note=String(p.note||"").trim();if(!note)return null;
+ if(!isRemplRow(p.name)&&/doit|hors garde|journée|échang/i.test(note))return null;
  if(note.includes("·"))note=note.split("·").map(s=>s.trim()).filter(s=>s&&!/^(soins|absent)|pas |bloc|\+\+/i.test(s)).join(" ");if(!note)return null;
  if(!isRemplRow(p.name)&&/^(soins|absent)|pas |bloc|\+\+/i.test(note))return null;
  let name=note.replace(/\(.*?\)/g," ").replace(/\b(semaine|et|le|les|du|au|sauf)\b/gi," ").replace(/[0-9]+/g," ").replace(/[·,;:+\-]/g," ").replace(/\s+/g," ").trim();
@@ -1939,28 +1940,30 @@ function showWeekGrid(){const w=WKCUR;if(!w)return;const o=document.createElemen
  document.body.appendChild(o);o.querySelector("#wkClose").onclick=()=>o.remove();}
 document.addEventListener("click",e=>{if(e.target&&(e.target.id==="wkGrid"||e.target.id==="wkGrid2"))showWeekGrid();});
 let CPTM=-1;
+function csRempl(j){return j>15?2*Math.floor((j-1)/15):0;}
 function teamCounts(){const FER=["0-1","2-29","4-1","4-6","4-8","4-17","6-14","7-15","10-1","10-11","11-25"];const isF=dd=>FER.includes(dd.month+"-"+dd.day);
- const K=["c","cs","rc","g","gw","a","aw"];const R={};const months=new Set();
+ const K=["c","cs","rc","g","gw","a","aw","rp"];const R={};const months=new Set();
  ASSOC.forEach(nm=>{R[nm]={};});
- WEEKS.forEach(w0=>{ASSOC.forEach(nm=>{const p=w0.people[nm];if(!p)return;const seen={};for(let d=0;d<7;d++){const dd=w0.days[d];if(!dd)continue;months.add(dd.month);
-   const m=R[nm][dd.month]||(R[nm][dd.month]={c:0,cs:0,rc:0,g:0,gw:0,a:0,aw:0});
+ WEEKS.forEach(w0=>{ASSOC.forEach(nm=>{const p=w0.people[nm];if(!p)return;const seen={};const rpI=repInfo(p);for(let d=0;d<7;d++){const dd=w0.days[d];if(!dd)continue;months.add(dd.month);
+   const m=R[nm][dd.month]||(R[nm][dd.month]={c:0,cs:0,rc:0,g:0,gw:0,a:0,aw:0,rp:0});
+   if(rpI&&(rpI.all||rpI.days.includes(dd.day))&&[p.cells[2*d],p.cells[2*d+1]].some(v=>v&&!/^off$/i.test(String(v).trim())))m.rp++;
    const hk=[kind(p.cells[2*d]),kind(p.cells[2*d+1])].map(k=>k?k[0]:"");
    const G=hk.includes("Maternité"),A=!G&&hk.includes("Astreinte");
    if(d<4&&!isF(dd)){if(G)m.g++;if(A)m.a++;}
    else if(d<4){if(G)m.gw++;if(A)m.aw++;}
    else{if(G&&!seen.g){seen.g=1;m.gw++;}if(A&&!seen.a){seen.a=1;m.aw++;}}
    m.c+=hk.filter(k=>k==="Consultation").length;m.cs+=hk.filter(k=>k==="cs").length;m.rc+=hk.filter(k=>k==="Rec").length;}});});
- const used=[...months].sort((x,y)=>x-y).filter(m=>ASSOC.some(nm=>{const o=R[nm][m];return o&&(o.c||o.cs||o.rc||o.g||o.gw||o.a||o.aw);}));
+ const used=[...months].sort((x,y)=>x-y).filter(m=>ASSOC.some(nm=>{const o=R[nm][m];return o&&(o.c||o.cs||o.rc||o.g||o.gw||o.a||o.aw||o.rp);}));
  const SW={};ASSOC.forEach(nm=>{SW[nm]={};});
  WEEKS.forEach(w0=>{const fd=w0.days.find(Boolean);if(!fd)return;ASSOC.forEach(nm=>{const p=w0.people[nm];if(!p)return;let on=false;for(let d=0;d<5;d++){if(w0.days[d]&&(p.cells[2*d]||p.cells[2*d+1]))on=true;}if(on)SW[nm][fd.month]=(SW[nm][fd.month]||0)+1;});});
  return {R,months:used,K,SW};}
 function teamCountsHtml(){const {R,months,K,SW}=teamCounts();if(CPTM>=0&&!months.includes(CPTM))CPTM=-1;const MNL=["Janv.","Févr.","Mars","Avril","Mai","Juin","Juil.","Août","Sept.","Oct.","Nov.","Déc."];
  const val=(nm,k)=>(CPTM<0?months:[CPTM]).reduce((t,m)=>t+((R[nm][m]||{})[k]||0),0);
- const rows=ASSOC.map(nm=>{const v=K.map(k=>val(nm,k));const sw=(CPTM<0?months:[CPTM]).reduce((t,m)=>t+(SW[nm][m]||0),0);return {nm,v,sw,perm:v[3]+v[4]+v[5]+v[6]};}).filter(r=>r.v.some(Boolean));
+ const rows=ASSOC.map(nm=>{const v=K.map(k=>val(nm,k));const sw=(CPTM<0?months:[CPTM]).reduce((t,m)=>t+(SW[nm][m]||0),0);const rpA=months.reduce((t,m)=>t+((R[nm][m]||{}).rp||0),0);return {nm,v,sw,perm:v[3]+v[4]+v[5]+v[6],ded:csRempl(rpA)};}).filter(r=>r.v.some(Boolean));
  const mx=K.map((k,i)=>Math.max(1,...rows.map(r=>r.v[i])));const tot=K.map((k,i)=>rows.reduce((t,r)=>t+r.v[i],0));
  const chips=`<div class="cptm"><button data-cm="-1" class="${CPTM<0?"on":""}">Tout</button>${months.map(m=>`<button data-cm="${m}" class="${CPTM===m?"on":""}">${MNL[m]}</button>`).join("")}</div>`;
  const td=(x,i)=>`<td style="background:rgba(27,79,143,${x?(0.06+0.22*x/mx[i]).toFixed(2):0})">${x||"·"}</td>`;
- return chips+`<div class="wkwrap" style="flex:none"><table class="wkt cptt"><thead><tr><th class="wkn">Médecin</th><th>Sem.<br><small>trav.</small></th><th>Cs<br><small>½ j</small></th><th>cs<br><small>en plus</small></th><th>Rec<br><small>½ j</small></th><th>Garde<br><small>semaine</small></th><th>Garde<br><small>WE / férié</small></th><th>Ast.<br><small>semaine</small></th><th>Ast.<br><small>WE / férié</small></th><th>Total<br><small>(par sem.)</small></th></tr></thead><tbody>${rows.map(r=>`<tr${r.nm===S.me?' class="wkme"':""}><th class="wkn">${disp(r.nm)}</th><td>${r.sw||"·"}</td>${r.v.map(td).join("")}<td><b>${r.perm}</b><small class="cptr">${r.sw?(r.perm/r.sw).toFixed(2).replace(".",","):""}</small></td></tr>`).join("")}<tr class="cpttot"><th class="wkn">Total</th><td></td>${tot.map(x=>`<td><b>${x}</b></td>`).join("")}<td><b>${tot[3]+tot[4]+tot[5]+tot[6]}</b></td></tr></tbody></table></div><div class="note" style="margin:10px 4px">Mois déjà planifiés uniquement (${months.map(m=>MNL[m]).join(", ")||"aucun"}). « Sem. trav. » = semaines travaillées sur la période ; le petit chiffre sous le total est le nombre de permanences par semaine travaillée, pour comparer temps pleins et temps partiels. Consultations en demi-journées ; « cs en plus » = consultations ajoutées sur un jour non travaillé, comptées à part ; « Rec » = récupérations, en demi-journées. Gardes et astreintes : du lundi au jeudi = 1 par jour ; un week-end (vendredi → dimanche) = 1 ; un jour férié = 1. Les totaux officiels restent ceux de l'onglet Annuel.</div>`;}
+ return chips+`<div class="wkwrap" style="flex:none"><table class="wkt cptt"><thead><tr><th class="wkn">Médecin</th><th>Sem.<br><small>trav.</small></th><th>Cs<br><small>½ j</small></th><th>cs<br><small>en plus</small></th><th>Rec<br><small>½ j</small></th><th>Garde<br><small>semaine</small></th><th>Garde<br><small>WE / férié</small></th><th>Ast.<br><small>semaine</small></th><th>Ast.<br><small>WE / férié</small></th><th>Rempl.<br><small>jours</small></th><th>Cs à<br><small>retirer</small></th><th>Total<br><small>(par sem.)</small></th></tr></thead><tbody>${rows.map(r=>`<tr${r.nm===S.me?' class="wkme"':""}><th class="wkn">${disp(r.nm)}</th><td>${r.sw||"·"}</td>${r.v.map(td).join("")}<td>${r.ded?"<b>−"+r.ded+"</b>":"·"}</td><td><b>${r.perm}</b><small class="cptr">${r.sw?(r.perm/r.sw).toFixed(2).replace(".",","):""}</small></td></tr>`).join("")}<tr class="cpttot"><th class="wkn">Total</th><td></td>${tot.map(x=>`<td><b>${x}</b></td>`).join("")}<td><b>${rows.reduce((t,r)=>t+r.ded,0)?"−"+rows.reduce((t,r)=>t+r.ded,0):"·"}</b></td><td><b>${tot[3]+tot[4]+tot[5]+tot[6]}</b></td></tr></tbody></table></div><div class="note" style="margin:10px 4px">Mois déjà planifiés uniquement (${months.map(m=>MNL[m]).join(", ")||"aucun"}). « Sem. trav. » = semaines travaillées sur la période ; le petit chiffre sous le total est le nombre de permanences par semaine travaillée, pour comparer temps pleins et temps partiels. Consultations en demi-journées ; « cs en plus » = consultations ajoutées sur un jour non travaillé, comptées à part ; « Rec » = récupérations, en demi-journées. « Rempl. jours » = jours où le médecin est remplacé (nom du remplaçant en colonne C du planning) ; « Cs à retirer » = 2 créneaux de consultation par tranche de 15 jours de remplacement dès que l'on dépasse 15 jours (16 à 30 jours : 2 ; 31 à 45 : 4…), calculé sur tous les mois planifiés. Gardes et astreintes : du lundi au jeudi = 1 par jour ; un week-end (vendredi → dimanche) = 1 ; un jour férié = 1. Les totaux officiels restent ceux de l'onglet Annuel.</div>`;}
 function showTeamCounts(){let o=document.getElementById("wksheet");if(o)o.remove();o=document.createElement("div");o.id="wksheet";
  const draw=()=>{o.innerHTML=`<div class="wkbar"><b>Compteurs de l'équipe</b><button id="wkClose">Fermer</button></div><div style="overflow:auto;flex:1">${teamCountsHtml()}</div>`;
   o.querySelector("#wkClose").onclick=()=>o.remove();o.querySelectorAll("[data-cm]").forEach(b=>b.onclick=()=>{CPTM=+b.dataset.cm;draw();});};
