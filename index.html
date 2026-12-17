@@ -46,7 +46,7 @@ main{padding:8px 12px calc(24px + env(safe-area-inset-bottom));max-width:720px;m
 .t-c3{background:#dcecff;color:#174ea6}.t-c4{background:#d6f1ef;color:#0b6e66}.t-vas{background:#f6e0f1;color:#8a1c6e}
 .agrid2 td.f.xg{background:#8ce99a}.agrid2 td.w.xt{background:#f08c00}.agk{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}.agk.xg{background:#8ce99a}.agk.xt{background:#f08c00}
 .t-soi{background:#dff0ff;color:#0b4f8a}.t-cons{background:#e3f4e6;color:#1e6b34}.t-cs{background:#eaf7d9;color:#3f6b0b}
-.t-bloc{background:#eceff1;color:#455a64}.t-off{background:#f1f1f1;color:#888}.t-tcs{background:#ffe8d1;color:#8a4b00}.t-fer{background:#e8e8e8;color:#555}
+.t-bloc{background:#eceff1;color:#455a64}.t-off{background:#f1f1f1;color:#888}.t-rg{background:#cfe0f1!important}.t-tcs{background:#ffe8d1;color:#8a4b00}.t-fer{background:#e8e8e8;color:#555}
 .me{display:grid;grid-template-columns:62px 1fr 1fr;gap:6px;align-items:center}
 .me .d{font-size:13px;color:var(--mut);line-height:1.15}.me .d b{display:block;color:var(--txt);font-size:16px}
 .me .cell{border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:650;min-height:36px}
@@ -1778,6 +1778,7 @@ function kind(v){v=(v||"").toLowerCase().trim();
  return[v.charAt(0).toUpperCase()+v.slice(1),"t-bloc"];}
 // --- parse months into weeks ---
 let WEEKS=[],ANNUEL=[],REU=[];
+function reposGarde(w,p,d){if(!p||!w||!w.days[d])return false;if(String(p.cells[2*d]||'').trim()||String(p.cells[2*d+1]||'').trim())return false;let a,b;if(d>0){a=p.cells[2*d-2];b=p.cells[2*d-1];}else{const i=WEEKS.indexOf(w);const q=i>0&&WEEKS[i-1].people[p.name];if(!q)return false;a=q.cells[12];b=q.cells[13];}return [a,b].some(v=>(kind(v)||[''])[0]==='Maternité');}
 function offPar(v){const s=String(v||"").trim();return /^off\s+\S/i.test(s)?s.slice(3).trim().replace(/</g,"&lt;"):"";}
 function labC(k,v){return (k[0]==="OFF"&&offPar(v))||SHORT[k[0]]||k[0];}
 const SHORT={"Maternité":"Garde","Astreinte":"Ast.","Pédiatrie":"Péd.","Capnova 3":"C3","Capnova 4":"C4","Vasculaire":"Vasc.","Soins":"Soins","Consultation":"Cs","cs":"cs","TCS":"TCS","OFF":"OFF","Férié":"Férié","Bloc":"Bloc"};
@@ -1930,7 +1931,7 @@ const confirmBox=true;
 let WKCUR=null;
 function weekGridHtml(w){const P=Object.values(w.people).filter(p=>!isRemplRow(p.name)||p.cells.some(Boolean));const ds=[];w.days.forEach((x,d)=>{if(x)ds.push(d);});
  const cell=(p,d,h)=>{const v=p.cells[2*d+h];const k=kind(v);const c=p.chg&&p.chg[2*d+h];const b=h?"":" wkd";
-  if(!k)return `<td class="t-none${b}">${v?String(v).replace(/</g,"&lt;").slice(0,6):""}</td>`;
+  if(!k)return `<td class="${reposGarde(w,p,d)?"t-rg":"t-none"}${b}">${v?String(v).replace(/</g,"&lt;").slice(0,6):""}</td>`;
   const so=salleOf(p.name,w.days[d]);const sv=so?(h?so.pm:so.am):"";return `<td class="${k[1]}${b}${c?" wkc":""}">${labC(k,v)}${sv?`<small class="wks">${String(sv).replace(/</g,"&lt;")}</small>`:""}</td>`;};
  let h=`<table class="wkt"><thead><tr><th class="wkn" rowspan="2">Semaine ${w.num||""}</th>${ds.map(d=>`<th colspan="2" class="wkd${jourFerie(w.days[d])?" wkf":""}">${DN[d]} ${w.days[d].day}</th>`).join("")}</tr><tr>${ds.map(()=>`<th class="wkd">M</th><th>AM</th>`).join("")}</tr></thead><tbody>`;
  P.forEach(p=>{const r=repInfo(p);const nm=isRemplRow(p.name)?((r?r.name:"Remplaçant")+" (R)"):disp(p.name);
@@ -1938,7 +1939,7 @@ function weekGridHtml(w){const P=Object.values(w.people).filter(p=>!isRemplRow(p
  if(w.manque&&w.manque.some(Boolean))h+=`<tr><th class="wkn" style="color:#b3261e">Manque</th>${ds.map(d=>[0,1].map(m=>{const b=besoinDe(w.manque[2*d+m]);const t=[b.mar?b.mar+" MAR":"",b.iade?b.iade+" IADE":""].filter(Boolean).join(" ");return `<td class="${m?"":"wkd"}" style="${t?"background:#fde2e1;color:#b3261e":""}">${t}</td>`;}).join("")).join("")}</tr>`;
  return h+`</tbody></table>`;}
 function showWeekGrid(){const w=WKCUR;if(!w)return;const o=document.createElement("div");o.id="wksheet";
- o.innerHTML=`<div class="wkbar"><b>Vue hebdomadaire de l'équipe</b><button id="wkClose">Fermer</button></div><div class="wkwrap">${weekGridHtml(w)}</div><div class="note" style="margin:10px 4px">Même présentation que le tableau Google Sheets. Faites glisser vers la droite pour voir la fin de la semaine, ou tournez le téléphone. Contour violet : changement. Initiales dans une case grise : le médecin ne travaille pas, il est remplacé par ce collègue.</div>`;
+ o.innerHTML=`<div class="wkbar"><b>Vue hebdomadaire de l'équipe</b><button id="wkClose">Fermer</button></div><div class="wkwrap">${weekGridHtml(w)}</div><div class="note" style="margin:10px 4px">Même présentation que le tableau Google Sheets. Faites glisser vers la droite pour voir la fin de la semaine, ou tournez le téléphone. Contour violet : changement. Initiales dans une case grise : le médecin ne travaille pas, il est remplacé par ce collègue. Case bleu clair vide : repos du lendemain de garde.</div>`;
  document.body.appendChild(o);o.querySelector("#wkClose").onclick=()=>o.remove();}
 document.addEventListener("click",e=>{if(e.target&&(e.target.id==="wkGrid"||e.target.id==="wkGrid2"))showWeekGrid();});
 let CPTM=-1;
@@ -1992,8 +1993,9 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  h+=dispoTeamCard(w,d);
  h+=iadeSummary(w,d)+iadeTeamCard(w,d);
  const off=P.filter(p=>ASSOC.includes(p.name)&&(kind(am(p))||[])[0]==="OFF");
- const abs=P.filter(p=>ASSOC.includes(p.name)&&!am(p)&&!pm(p));
- h+=`<div class="card"><h2>Repos / absents</h2>${off.length?`<div class="note" style="margin:0 0 4px">OFF</div><div class="chips">${off.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")}</div>`:""}<div class="note" style="margin:10px 0 4px">Absents ou non planifiés</div><div class="chips">${abs.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")||"—"}</div></div>`;
+ const rg=P.filter(p=>ASSOC.includes(p.name)&&reposGarde(w,p,d));
+ const abs=P.filter(p=>ASSOC.includes(p.name)&&!am(p)&&!pm(p)&&!rg.includes(p));
+ h+=`<div class="card"><h2>Repos / absents</h2>${off.length?`<div class="note" style="margin:0 0 4px">OFF</div><div class="chips">${off.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")}</div>`:""}${rg.length?`<div class="note" style="margin:10px 0 4px">Repos de garde</div><div class="chips">${rg.map(p=>`<span class="chip t-rg">${disp(p.name)}</span>`).join("")}</div>`:""}<div class="note" style="margin:10px 0 4px">Absents ou non planifiés</div><div class="chips">${abs.map(p=>`<span class="chip t-off">${disp(p.name)}</span>`).join("")||"—"}</div></div>`;
  h+=`<div class="wkrow"><button class="wkbtn" id="wkGrid2">▦ Vue hebdomadaire (tableau)</button><button class="wkbtn" id="cptGo2">∑ Compteurs de l'équipe</button></div>`;
  const notes=P.filter(p=>p.note&&String(p.note).trim()&&!isRemplRow(p.name));
  const reps=P.filter(p=>isRemplRow(p.name)&&(am(p)||pm(p)));
@@ -2123,7 +2125,7 @@ function meView(w){
   const a=p?kind(p.cells[2*d]):null,b=p?kind(p.cells[2*d+1]):null;
   const today=sameDay(dOf(x),t);
   const r=dayReu(x,S.me).length;
-  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:"t-none"} ${p&&p.chg&&p.chg[2*d]?"chg":""}">${a?labC(a,p.cells[2*d]):"·"}</i><i class="${b?b[1]:"t-none"} ${p&&p.chg&&p.chg[2*d+1]?"chg":""}">${b?labC(b,p.cells[2*d+1]):"·"}</i>${r?'<em>●</em>':""}</button>`;});
+  h+=`<button class="mc ${d===S.d?"sel":""} ${today?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span><i class="${a?a[1]:(reposGarde(w,p,d)?"t-rg":"t-none")} ${p&&p.chg&&p.chg[2*d]?"chg":""}">${a?labC(a,p.cells[2*d]):"·"}</i><i class="${b?b[1]:(reposGarde(w,p,d)?"t-rg":"t-none")} ${p&&p.chg&&p.chg[2*d+1]?"chg":""}">${b?labC(b,p.cells[2*d+1]):"·"}</i>${r?'<em>●</em>':""}</button>`;});
  h+=`</div></div>`;
  // grande vue jour
  const x=w.days[S.d];const a=p?kind(p.cells[2*S.d]):null,b=p?kind(p.cells[2*S.d+1]):null;
