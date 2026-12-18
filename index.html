@@ -46,7 +46,7 @@ main{padding:8px 12px calc(24px + env(safe-area-inset-bottom));max-width:720px;m
 .t-c3{background:#dcecff;color:#174ea6}.t-c4{background:#d6f1ef;color:#0b6e66}.t-vas{background:#f6e0f1;color:#8a1c6e}
 .agrid2 td.f.xg{background:#8ce99a}.agrid2 td.w.xt{background:#f08c00}.agk{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px}.agk.xg{background:#8ce99a}.agk.xt{background:#f08c00}
 .t-soi{background:#dff0ff;color:#0b4f8a}.t-cons{background:#e3f4e6;color:#1e6b34}.t-cs{background:#eaf7d9;color:#3f6b0b}
-.t-bloc{background:#eceff1;color:#455a64}.t-off{background:#f1f1f1;color:#888}.t-rg{background:#cfe0f1!important}.t-tcs{background:#ffe8d1;color:#8a4b00}.t-fer{background:#e8e8e8;color:#555}
+.t-bloc{background:#eceff1;color:#455a64}.t-off{background:#f1f1f1;color:#888}.t-rg{background:#cfe0f1!important}.secd{display:block;width:100%;text-align:left;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:0 0 8px;font:inherit;color:inherit;cursor:pointer}.secd.sel{border-color:#2563eb;box-shadow:0 0 0 2px #dbeafe}.secd.tod b{color:#2563eb}.secd b{display:block;margin-bottom:4px}.secl{display:block;font-size:14px;line-height:1.5}.secl em{font-style:normal;color:#64748b;display:inline-block;min-width:84px}.t-tcs{background:#ffe8d1;color:#8a4b00}.t-fer{background:#e8e8e8;color:#555}
 .me{display:grid;grid-template-columns:62px 1fr 1fr;gap:6px;align-items:center}
 .me .d{font-size:13px;color:var(--mut);line-height:1.15}.me .d b{display:block;color:var(--txt);font-size:16px}
 .me .cell{border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;font-weight:650;min-height:36px}
@@ -2028,7 +2028,34 @@ function dayView(w,d){const x=w.days[d];const P=Object.values(w.people);
  if(notes.length)h+=`<div class="card"><h2>Remarques de la semaine</h2>${notes.map(p=>`<div class="row"><div class="who">${disp(p.name)}</div><div class="note" style="margin:0;text-align:right">${p.note}</div></div>`).join("")}</div>`;
  h+=chgCard(w,d);
  return h;}
-function nameSel(){const o=n=>`<option ${n===S.me?"selected":""} value="${n}">${disp(n)}</option>`;return `<select id="who"><option value="">Choisir mon nom…</option><optgroup label="Anesthésistes">${ASSOC.map(o).join("")}</optgroup>${IADE_NAMES.length?`<optgroup label="IADE">${IADE_NAMES.map(o).join("")}</optgroup>`:""}</select>`;}
+function nameSel(){const o=n=>`<option ${n===S.me?"selected":""} value="${n}">${disp(n)}</option>`;return `<select id="who"><option value="">Choisir mon nom…</option><optgroup label="Anesthésistes">${ASSOC.map(o).join("")}</optgroup>${IADE_NAMES.length?`<optgroup label="IADE">${IADE_NAMES.map(o).join("")}</optgroup>`:""}<optgroup label="Autres">${GENERIC.map(o).join("")}</optgroup></select>`;}
+const GENERIC=["Remplaçant","Secrétaires"];
+function gCell(p,w,d,h){const v=p.cells[2*d+h];const k=kind(v);return `<i class="${k?k[1]:"t-none"}">${k?labC(k,v):"·"}</i>`;}
+function remplView(w){const t=new Date();const esc=x=>String(x||"").replace(/</g,"&lt;");
+ const P=Object.values(w.people).filter(p=>isRemplRow(p.name)&&p.cells.some(c=>String(c||"").trim()));
+ let h=`<div class="card"><h2>Remplaçants · semaine</h2><div class="note" style="margin:0">Repérez votre ligne à votre nom ou à vos initiales. Lecture seule : pour toute demande, adressez-vous à un médecin de l'équipe.</div></div>`;
+ if(!P.length)h+=`<div class="card"><div class="note">Aucun remplaçant inscrit cette semaine.</div></div>`;
+ P.forEach(p=>{const r=repInfo(p);const ok=d=>{const x=w.days[d];return !!x&&(!r||r.all||r.days.includes(x.day));};
+  h+=`<div class="card mini"><h2>${esc(String(p.note||"").trim()||p.name)}</h2><div class="mg">`;
+  w.days.forEach((x,d)=>{if(!x||!ok(d)||!(String(p.cells[2*d]||"").trim()||String(p.cells[2*d+1]||"").trim())){h+=`<div class="mc off"><span>${DN[d]}${x?" "+x.day:""}</span><b>–</b></div>`;return;}
+   h+=`<button class="mc ${d===S.d?"sel":""} ${sameDay(dOf(x),t)?"tod":""}" data-d="${d}"><span>${DN[d]} ${x.day}</span>${gCell(p,w,d,0)}${gCell(p,w,d,1)}</button>`;});
+  h+=`</div></div>`;});
+ const x=w.days[S.d];if(x){const L=P.map(p=>{const r=repInfo(p);if(r&&!r.all&&!r.days.includes(x.day))return"";const a=kind(p.cells[2*S.d]),b=kind(p.cells[2*S.d+1]);if(!a&&!b)return"";const s=salleOf(p.name,x);
+   return `<div class="row"><div class="who">${esc(String(p.note||"").trim()||p.name)}</div><span class="tag ${a?a[1]:"t-none"}">${a?a[0]:"—"}</span><span class="tag ${b?b[1]:"t-none"}">${b?b[0]:"—"}</span></div>${s?`<div class="note" style="margin:0 0 6px">Salle : ${esc(salleTxt(s))}</div>`:""}`;}).filter(Boolean);
+  h+=`<div class="card"><h2>${DNL[S.d]} ${x.day} ${MN[x.month]}</h2>${L.join("")||'<div class="note">Pas de remplaçant ce jour.</div>'}</div>`;
+  const g=gardes(w,S.d);h+=`<div class="card"><h2>Ce jour-là</h2>${g.map(([q,tt,c])=>`<div class="row"><div class="who">${who(q,S.d,w)}</div><span class="tag ${c}">${tt}</span></div>`).join("")||'<div class="note">Aucune garde ni astreinte saisie</div>'}</div>`;}
+ return h+settingsCard();}
+function csNames(w,d,h){return Object.values(w.people).filter(p=>!isRemplRow(p.name)).map(p=>{const k=(kind(p.cells[2*d+h])||[""])[0];return k==="Consultation"?disp(p.name):k==="cs"?disp(p.name)+" (cs en plus)":"";}).filter(Boolean);}
+function secView(w){const t=new Date();
+ let h=`<div class="card"><h2>Consultations · semaine</h2><div class="note" style="margin:0 0 8px">Médecins en consultation, matin et après-midi. Touchez un jour pour le détail.</div>`;
+ w.days.forEach((x,d)=>{if(!x||d>4)return;const m=csNames(w,d,0),a=csNames(w,d,1);
+  h+=`<button class="secd ${d===S.d?"sel":""} ${sameDay(dOf(x),t)?"tod":""}" data-d="${d}"><b>${DNL[d]} ${x.day} ${MN[x.month]}</b>${jourFerie(x)?'<span class="secl">Férié</span>':`<span class="secl"><em>Matin</em> ${m.join(", ")||"—"}</span><span class="secl"><em>Après-midi</em> ${a.join(", ")||"—"}</span>`}</button>`;});
+ h+=`</div>`;
+ const x=w.days[S.d];if(x&&S.d<5&&!jourFerie(x)){h+=`<div class="card big"><h2>${sameDay(dOf(x),t)?"Aujourd'hui · ":""}${DNL[S.d]} ${x.day} ${MN[x.month]}</h2>`;
+  [0,1].forEach(q=>{const L=csNames(w,S.d,q);h+=`<div class="bb t-cs"><small>${q?"Après-midi":"Matin"} · ${L.length} médecin${L.length>1?"s":""}</small>${L.join("<br>")||"Personne"}</div>`;});
+  h+=`</div>`;const ab=Object.values(w.people).filter(p=>ASSOC.includes(p.name)&&!String(p.cells[2*S.d]||"").trim()&&!String(p.cells[2*S.d+1]||"").trim()).map(p=>disp(p.name));
+  if(ab.length)h+=`<div class="card"><h2>Absents ou en repos ce jour</h2><div class="note" style="margin:0">${ab.join(", ")}</div></div>`;}
+ return h+reuCard(weekReu(w,S.me),"Réunions de la semaine")+settingsCard();}
 function settingsCard(){return `<div class="card"><h2>Réglages</h2>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label><div class="note">Mémorisé sur ce téléphone.</div>${instBtn()}${S.me&&ASSOC.includes(S.me)?`<button class="agb" id="agBtn">Ajouter mon planning à mon agenda</button><div id="agOut"></div>`:""}${adminPointageBtns()}${resetCodeCard()}</div>`;}
 let agendaRemote=function(nom,cb){cb(null,true);};let agendaGoogleRemote=function(m,cb){setTimeout(()=>cb({ok:true}),400);};
 // ===== Disponibilités pour consultations supplémentaires (cs) =====
@@ -2142,6 +2169,8 @@ document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest
   const c=document.getElementById("agCopy");c.onclick=()=>{try{navigator.clipboard.writeText(r.url).then(()=>alertBox("Lien copié"),()=>alertBox(r.url));}catch(x){alertBox(r.url);}};});});
 function meView(w){
  if(isIade(S.me))return iadeMeView(w);
+ if(S.me==="Remplaçant")return remplView(w);
+ if(S.me==="Secrétaires")return secView(w);
  if(!S.me)return `<div class="card"><h2>Mon planning</h2><div class="note" style="margin:0 0 4px">Qui êtes-vous ?</div>${nameSel()}<label class="cb"><input type="checkbox" id="def" ${S.def?"checked":""}> Ouvrir directement sur mon planning</label></div>`;
  const p=w.people[S.me];const t=new Date();
  // petite vue semaine
